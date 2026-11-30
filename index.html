@@ -154,20 +154,23 @@
     'use strict';
 
     // ==========================================
-    // 定数・ステータス・鬼五則・アイコン・GASコード
+    // 定数・モデル候補・ステータス・鬼五則・アイコン・GASコード
     // ==========================================
     const STORAGE_KEY = 'kami1mai_app_data_v2';
     const DRIVE_KEY = 'kami1mai_drive_cfg_v2';
     const GEMINI_KEY = 'kami1mai_gemini_key_v1';
-    const GEMINI_MODEL_KEY = 'kami1mai_gemini_model_v1';
-    const GEMINI_RESOLVED_KEY = 'kami1mai_gemini_resolved_v1';
+    const GEMINI_MODEL_KEY = 'kami1mai_gemini_model_v2';
+    const GEMINI_CUSTOM_KEY = 'kami1mai_gemini_custom_v1';
+    const GEMINI_RESOLVED_KEY = 'kami1mai_gemini_resolved_v2';
+    const DEFAULT_MODEL = 'gemini-3.8-flash';
+    const DEPRECATED_MODELS = ['gemini-2.5-flash'];
 
     const MODEL_OPTIONS = [
-      { id: 'auto', label: '自動選択（推奨・404自動回避）' },
-      { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
-      { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash' },
-      { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite' },
-      { id: 'gemini-1.5-flash', label: 'gemini-1.5-flash' }
+      { id: 'auto', label: '自動選択（推奨）' },
+      { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+      { id: 'gemini-3.0-flash', label: 'gemini-3.0-flash' },
+      { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+      { id: 'custom', label: 'カスタム入力' }
     ];
 
     const STATUSES = [
@@ -439,12 +442,45 @@
     };
 
     const cleanKey = function (v) { return String(v || '').replace(/[\r\n\s]+/g, '').trim(); };
+    const cleanModelName = function (v) { return String(v || '').replace(/^models\//, '').replace(/[\r\n\s]+/g, '').trim(); };
+    const isDeprecatedModel = function (m) { return DEPRECATED_MODELS.indexOf(cleanModelName(m)) >= 0; };
+
     const getGeminiKey = function () { try { return cleanKey(localStorage.getItem(GEMINI_KEY)); } catch (_) { return ''; } };
     const setGeminiKey = function (v) { try { localStorage.setItem(GEMINI_KEY, cleanKey(v)); } catch (_) {} };
-    const getGeminiModel = function () { try { return localStorage.getItem(GEMINI_MODEL_KEY) || 'auto'; } catch (_) { return 'auto'; } };
+    const getGeminiModel = function () {
+      try {
+        const v = localStorage.getItem(GEMINI_MODEL_KEY) || 'auto';
+        if (isDeprecatedModel(v)) { localStorage.setItem(GEMINI_MODEL_KEY, 'auto'); return 'auto'; }
+        return v;
+      } catch (_) { return 'auto'; }
+    };
     const setGeminiModel = function (v) { try { localStorage.setItem(GEMINI_MODEL_KEY, v || 'auto'); } catch (_) {} };
-    const getResolvedModel = function () { try { return localStorage.getItem(GEMINI_RESOLVED_KEY) || ''; } catch (_) { return ''; } };
-    const setResolvedModel = function (v) { try { localStorage.setItem(GEMINI_RESOLVED_KEY, v || ''); } catch (_) {} };
+    const getCustomModel = function () { try { return cleanModelName(localStorage.getItem(GEMINI_CUSTOM_KEY)); } catch (_) { return ''; } };
+    const setCustomModel = function (v) { try { localStorage.setItem(GEMINI_CUSTOM_KEY, cleanModelName(v)); } catch (_) {} };
+    const getResolvedModel = function () {
+      try {
+        const v = cleanModelName(localStorage.getItem(GEMINI_RESOLVED_KEY));
+        if (!v || isDeprecatedModel(v)) { localStorage.removeItem(GEMINI_RESOLVED_KEY); return ''; }
+        return v;
+      } catch (_) { return ''; }
+    };
+    const setResolvedModel = function (v) {
+      try {
+        const m = cleanModelName(v);
+        if (!m || isDeprecatedModel(m)) localStorage.removeItem(GEMINI_RESOLVED_KEY);
+        else localStorage.setItem(GEMINI_RESOLVED_KEY, m);
+      } catch (_) {}
+    };
+
+    // 旧バージョンキーの古い記憶を自動破棄
+    const purgeLegacyModelCache = function () {
+      try {
+        const oldRes = cleanModelName(localStorage.getItem('kami1mai_gemini_resolved_v1'));
+        if (oldRes && isDeprecatedModel(oldRes)) localStorage.removeItem('kami1mai_gemini_resolved_v1');
+        const oldMod = cleanModelName(localStorage.getItem('kami1mai_gemini_model_v1'));
+        if (oldMod && isDeprecatedModel(oldMod)) localStorage.removeItem('kami1mai_gemini_model_v1');
+      } catch (_) {}
+    };
 
     const loadDriveConfig = function () {
       try {
@@ -582,7 +618,7 @@
     };
 
     // ==========================================
-    // Gemini API 404完全対策ヘルパー（自動モデル検出＆実行）
+    // Gemini API スマート自動フォールバック（HTTP 404完全対策）
     // ==========================================
     const fetchWithTimeout = async function (url, opts, ms) {
       const ctrl = new AbortController();
@@ -598,62 +634,105 @@
       }
     };
 
-    // 利用可能なFlash系Geminiモデルを優先検出
-    const detectAvailableGeminiModel = async function (apiKey) {
-      const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey), { method: 'GET' }, 15000);
-      const data = await res.json().catch(function () { return {}; });
-      if (!res.ok) {
-        const msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
-        throw new Error('モデル一覧取得失敗 (HTTP ' + res.status + '): ' + msg);
+    // エラー本文内の models/xxx から推奨モデル名を抽出（試行済み・廃止モデルは除外）
+    const extractRecommendedModels = function (errMsg, triedSet) {
+      const found = [];
+      const re = /models\/([a-zA-Z0-9._-]+)/g;
+      let m;
+      while ((m = re.exec(String(errMsg || ''))) !== null) {
+        const name = cleanModelName(m[1]).replace(/[.,;:]+$/, '');
+        if (name && !triedSet[name] && !isDeprecatedModel(name) && found.indexOf(name) < 0) {
+          found.push(name);
+        }
       }
-      const models = (data.models || []).filter(function (m) {
-        return m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') >= 0;
-      }).map(function (m) { return String(m.name).replace(/^models\//, ''); });
-
-      const gemini = models.filter(function (n) { return /^gemini-/i.test(n) && !/embedding|imagen|veo|tts|audio|live|aqa/i.test(n); });
-      if (!gemini.length) throw new Error('利用可能なGeminiモデルが見つかりませんでした');
-
-      const score = function (n) {
-        let s = 0;
-        if (/flash/i.test(n)) s += 100;
-        if (/2\.5/.test(n)) s += 50;
-        else if (/2\.0/.test(n)) s += 40;
-        else if (/1\.5/.test(n)) s += 30;
-        if (/latest|001|002/.test(n)) s += 5;
-        if (/lite/i.test(n)) s -= 5;
-        if (/exp|preview/i.test(n)) s -= 10;
-        return s;
-      };
-      gemini.sort(function (a, b) { return score(b) - score(a); });
-      return gemini[0];
+      return found;
     };
 
-    // モデル指定実行（auto時または404発生時にListModelsで自動検出して即座に再実行）
-    const callGeminiGenerate = async function (apiKey, payload, preferredModel) {
-      const pref = preferredModel || getGeminiModel();
-      let model = pref === 'auto' ? (getResolvedModel() || 'gemini-2.5-flash') : pref;
+    // ListModelsから最新世代Flash優先・次点Proの候補リストを作成
+    const fetchCandidateModels = async function (apiKey, triedSet) {
+      const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey), { method: 'GET' }, 15000);
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) return [];
+      const raw = (data.models || []).filter(function (m) {
+        return m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') >= 0;
+      }).map(function (m) { return cleanModelName(m.name); });
+
+      const usable = raw.filter(function (n) {
+        return /^gemini-/i.test(n) &&
+          !triedSet[n] &&
+          !isDeprecatedModel(n) &&
+          !/embedding|imagen|veo|tts|audio|live|aqa|robotics|computer-use/i.test(n);
+      });
+
+      const verNum = function (n) {
+        const m = n.match(/gemini-(\d+)(?:\.(\d+))?/i);
+        return m ? (Number(m[1]) * 100 + Number(m[2] || 0)) : 0;
+      };
+      const score = function (n) {
+        let s = verNum(n) * 1000;
+        if (/flash/i.test(n)) s += 400;
+        else if (/pro/i.test(n)) s += 200;
+        if (/lite/i.test(n)) s -= 40;
+        if (/exp|preview/i.test(n)) s -= 30;
+        if (/latest/i.test(n)) s += 10;
+        return s;
+      };
+      usable.sort(function (a, b) { return score(b) - score(a); });
+      return usable.slice(0, 4);
+    };
+
+    // スマート自動フォールバック付きGemini実行
+    const callGeminiGenerate = async function (apiKey, payload, preferredOpt, customOpt) {
+      const pref = preferredOpt || getGeminiModel();
+      const custom = cleanModelName(customOpt != null ? customOpt : getCustomModel());
+      let firstModel = DEFAULT_MODEL;
+      if (pref === 'auto') {
+        firstModel = getResolvedModel() || DEFAULT_MODEL;
+      } else if (pref === 'custom') {
+        firstModel = custom || DEFAULT_MODEL;
+      } else {
+        firstModel = pref;
+      }
+
+      const triedSet = {};
+      const triedList = [];
       const runOnce = async function (mName) {
-        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const clean = cleanModelName(mName);
+        triedSet[clean] = true;
+        triedList.push(clean);
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(clean) + ':generateContent?key=' + encodeURIComponent(apiKey);
         const res = await fetchWithTimeout(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         }, 25000);
         const json = await res.json().catch(function () { return {}; });
-        return { res: res, json: json, model: mName };
+        return { res: res, json: json, model: clean };
       };
 
-      let out = await runOnce(model);
+      let out = await runOnce(firstModel);
+
+      // HTTP 404時のスマート自動フォールバック
       if (out.res.status === 404) {
-        const detected = await detectAvailableGeminiModel(apiKey);
-        if (detected && detected !== model) {
-          out = await runOnce(detected);
+        const msg1 = (out.json && out.json.error && out.json.error.message) || '';
+        const recModels = extractRecommendedModels(msg1, triedSet);
+        for (let i = 0; i < recModels.length; i++) {
+          out = await runOnce(recModels[i]);
+          if (out.res.ok || out.res.status !== 404) break;
         }
       }
+      if (out.res.status === 404) {
+        const candidates = await fetchCandidateModels(apiKey, triedSet);
+        for (let i = 0; i < candidates.length; i++) {
+          out = await runOnce(candidates[i]);
+          if (out.res.ok || out.res.status !== 404) break;
+        }
+      }
+
       if (!out.res.ok) {
         const errMsg = (out.json && out.json.error && out.json.error.message) || 'レスポンスエラー';
         const err = new Error('HTTP ' + out.res.status + ': ' + errMsg);
-        err.triedModel = out.model;
+        err.triedModel = triedList.join(' -> ');
         throw err;
       }
       setResolvedModel(out.model);
@@ -690,7 +769,7 @@
         const done = task.subtasks.filter(function (s) { return s.completed; }).length;
         const pct = total ? Math.round((done / total) * 100) : 0;
 
-        // サブタスクカード：必ずフラットな兄弟要素（4段構成）
+        // サブタスクカード：フラットな兄弟要素の4段構成
         const subCards = total === 0
           ? '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-7 text-center text-xs sm:text-sm text-slate-500">手順がまだありません。「AI自動分解」または下のボタンから追加してください。</div>'
           : task.subtasks.map(function (st, i) {
@@ -1250,6 +1329,7 @@
     const openSettingsModal = function () {
       const m = driveMeta();
       const curModel = getGeminiModel();
+      const customVal = getCustomModel();
       const resModel = getResolvedModel();
       openModal({
         sub: 'SETTINGS & SYNC', title: '設定・Googleドライブ連携', maxW: 'max-w-lg',
@@ -1258,7 +1338,7 @@
             '<div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">' +
               '<div class="flex items-center justify-between gap-2">' +
                 '<h3 class="text-sm font-bold text-slate-900">Gemini API設定（AI自動分解）</h3>' +
-                (resModel ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">前回成功: ' + esc(resModel) + '</span>' : '') +
+                (resModel ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">記憶モデル: ' + esc(resModel) + '</span>' : '') +
               '</div>' +
               '<div class="space-y-1">' +
                 '<label for="st-gkey" class="block text-xs font-semibold text-slate-700">Gemini APIキー</label>' +
@@ -1273,11 +1353,15 @@
                   MODEL_OPTIONS.map(function (o) { return '<option value="' + o.id + '" ' + (curModel === o.id ? 'selected' : '') + '>' + o.label + '</option>'; }).join('') +
                 '</select>' +
               '</div>' +
+              '<div id="st-gcus-wrap" class="space-y-1 ' + (curModel === 'custom' ? '' : 'hidden') + '">' +
+                '<label for="st-gcus" class="block text-xs font-semibold text-slate-700">カスタムモデル名</label>' +
+                '<input id="st-gcus" type="text" value="' + esc(customVal) + '" placeholder="例: gemini-3.8-flash" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy">' +
+              '</div>' +
               '<div class="grid grid-cols-2 gap-2">' +
                 '<button id="st-gsave" type="button" class="py-2 rounded-lg bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light">API設定を保存</button>' +
                 '<button id="st-gtest" type="button" class="py-2 rounded-lg border border-navy/30 bg-white text-navy text-xs sm:text-sm font-semibold hover:bg-slate-50">接続テスト</button>' +
               '</div>' +
-              '<div id="st-gmsg" class="hidden text-xs rounded-lg px-3 py-2 border leading-relaxed"></div>' +
+              '<div id="st-gmsg" class="hidden text-xs rounded-lg px-3 py-2 border leading-relaxed break-words"></div>' +
             '</div>' +
 
             '<div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-navy p-4 space-y-3">' +
@@ -1332,23 +1416,33 @@
 
       const gInp = document.getElementById('st-gkey');
       const gMod = document.getElementById('st-gmod');
+      const gCusWrap = document.getElementById('st-gcus-wrap');
+      const gCus = document.getElementById('st-gcus');
       const gMsg = document.getElementById('st-gmsg');
       document.getElementById('st-gtog').onclick = function () { gInp.type = gInp.type === 'password' ? 'text' : 'password'; };
+      gMod.onchange = function () { gCusWrap.classList.toggle('hidden', gMod.value !== 'custom'); };
+
       document.getElementById('st-gsave').onclick = function () {
         setGeminiKey(gInp.value);
         setGeminiModel(gMod.value);
+        setCustomModel(gCus.value);
         gInp.value = getGeminiKey();
+        gCus.value = getCustomModel();
         toast('Gemini API設定を保存しました');
       };
+
       document.getElementById('st-gtest').onclick = async function () {
         const key = cleanKey(gInp.value);
         if (!key) { toast('先にAPIキーを入力してください', 'error'); return; }
-        setGeminiKey(key); setGeminiModel(gMod.value); gInp.value = key;
+        const customM = cleanModelName(gCus.value);
+        if (gMod.value === 'custom' && !customM) { toast('カスタムモデル名を入力してください', 'error'); return; }
+        setGeminiKey(key); setGeminiModel(gMod.value); setCustomModel(customM);
+        gInp.value = key; gCus.value = customM;
         gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-blue-50 border-blue-200 text-blue-800';
-        gMsg.textContent = '接続テスト中...';
+        gMsg.textContent = '接続テスト中...（404時は自動で最新モデルを探索します）';
         try {
-          const out = await callGeminiGenerate(key, { contents: [{ parts: [{ text: 'OKとだけ返答してください' }] }] }, gMod.value);
-          gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-emerald-50 border-emerald-200 text-emerald-800 font-semibold';
+          const out = await callGeminiGenerate(key, { contents: [{ parts: [{ text: 'OKとだけ返答してください' }] }] }, gMod.value, customM);
+          gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-emerald-50 border-emerald-200 text-emerald-700 font-bold';
           gMsg.textContent = '接続成功！使用モデル: ' + out.model;
         } catch (e) {
           gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-red-50 border-red-200 text-red-700';
@@ -1497,7 +1591,7 @@
       } else if (state.ai.error) {
         resHtml = '<div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2.5">' +
           '<p class="text-xs sm:text-sm font-bold text-red-700 break-words">' + esc(state.ai.error) + '</p>' +
-          (state.ai.triedModel ? '<p class="text-[11px] text-red-600">試行モデル: ' + esc(state.ai.triedModel) + '</p>' : '') +
+          (state.ai.triedModel ? '<p class="text-[11px] text-red-600 break-words">試行モデル: ' + esc(state.ai.triedModel) + '</p>' : '') +
           '<div class="flex flex-wrap gap-2">' +
             '<button id="ai-retry" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">再試行</button>' +
             '<button id="ai-open-set" type="button" class="px-3.5 py-1.5 rounded-lg border border-red-300 bg-white text-red-700 text-xs font-bold">API設定を開く</button>' +
@@ -1607,6 +1701,7 @@
 
     const init = function () {
       try {
+        purgeLegacyModelCache();
         document.getElementById('hdr-logo-fb').innerHTML = ic('doc');
         document.getElementById('btn-templates').innerHTML = ic('tpl', 'w-3.5 h-3.5 sm:w-4 sm:h-4') + '<span>テンプレ</span>';
         document.getElementById('btn-rules').innerHTML = ic('book', 'w-3.5 h-3.5 sm:w-4 sm:h-4') + '<span>鬼五則</span>';

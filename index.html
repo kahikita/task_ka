@@ -9,7 +9,6 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" href="apple-touch-icon.png">
-  <link rel="shortcut icon" type="image/png" href="apple-touch-icon.png">
   <title>紙1枚タスク管理 - 鬼五則フレームワーク</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -26,6 +25,7 @@
     }
   </script>
   <style>
+    /* ベース・iPhone/Mac最適化 */
     html, body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Inter", "Noto Sans JP", sans-serif;
       background-color: #f8fafc;
@@ -34,6 +34,7 @@
       -webkit-tap-highlight-color: transparent;
       overflow-x: hidden;
     }
+    /* 完全不透明の固定ヘッダー（iPhone上部ぼやけ防止・セーフエリア対応） */
     #app-header {
       position: fixed;
       top: 0;
@@ -46,10 +47,11 @@
     }
     #app-main {
       padding-top: 112px;
-      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* オーバーレイ方式カスタム日付入力 */
     .date-overlay {
       position: absolute;
       inset: 0;
@@ -70,8 +72,22 @@
       cursor: pointer;
     }
     textarea.auto-ta { resize: none; overflow: hidden; }
-    .paper-table { width: 100%; table-layout: fixed; border-collapse: collapse; box-sizing: border-box; font-size: 11px; color: #0f172a; }
-    .paper-table th, .paper-table td { border: 1px solid #334155; padding: 5px 6px; vertical-align: middle; box-sizing: border-box; word-break: break-word; }
+    /* PDF・印刷用「紙1枚」テーブル（上下の縦ライン完全一致） */
+    .paper-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      box-sizing: border-box;
+      font-size: 11px;
+      color: #0f172a;
+    }
+    .paper-table th, .paper-table td {
+      border: 1px solid #334155;
+      padding: 5px 6px;
+      vertical-align: middle;
+      box-sizing: border-box;
+      word-break: break-word;
+    }
     .paper-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
     .paper-circle {
       display: inline-flex;
@@ -97,7 +113,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- 完全不透明の固定ヘッダー（iPhoneセーフエリア対応） -->
+  <!-- 固定ヘッダー -->
   <header id="app-header">
     <div class="max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2 min-w-0">
@@ -120,14 +136,14 @@
     </div>
   </header>
 
-  <!-- メインコンテンツ -->
+  <!-- メイン領域 -->
   <main id="app-main" class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4">
     <section id="view-sheet" class="space-y-4"></section>
     <section id="view-focus" class="hidden space-y-4"></section>
     <section id="view-balls" class="hidden space-y-4"></section>
   </main>
 
-  <!-- 汎用モーダル・確認ダイアログ・トースト・印刷領域 -->
+  <!-- モーダル・確認・トースト・印刷コンテナ -->
   <div id="modal-root"></div>
   <div id="confirm-root"></div>
   <div id="toast-root" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center w-[92%] max-w-sm"></div>
@@ -138,11 +154,21 @@
     'use strict';
 
     // ==========================================
-    // 定数・アイコン定義・GASコード
+    // 定数・ステータス・鬼五則・アイコン・GASコード
     // ==========================================
     const STORAGE_KEY = 'kami1mai_app_data_v2';
     const DRIVE_KEY = 'kami1mai_drive_cfg_v2';
     const GEMINI_KEY = 'kami1mai_gemini_key_v1';
+    const GEMINI_MODEL_KEY = 'kami1mai_gemini_model_v1';
+    const GEMINI_RESOLVED_KEY = 'kami1mai_gemini_resolved_v1';
+
+    const MODEL_OPTIONS = [
+      { id: 'auto', label: '自動選択（推奨・404自動回避）' },
+      { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+      { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash' },
+      { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite' },
+      { id: 'gemini-1.5-flash', label: 'gemini-1.5-flash' }
+    ];
 
     const STATUSES = [
       { id: 'self', label: '自分', border: 'border-l-blue-500', active: 'border-blue-500 bg-blue-50 text-blue-700', badge: 'border-blue-200 bg-blue-50 text-blue-700' },
@@ -238,7 +264,7 @@
     ].join('\n');
 
     // ==========================================
-    // 状態管理
+    // アプリケーション状態
     // ==========================================
     const state = {
       tasks: [],
@@ -247,12 +273,12 @@
       activeTab: 'sheet',
       focusScope: 'current',
       ballFilter: 'self',
-      ai: { mode: 'task', taskId: null, subtaskId: null, granularity: 'standard', memo: '', loading: false, error: null, proposals: [] },
-      drive: { url: '', folderId: '', folderName: 'Kami1Mai_Backup', fileName: 'kami1mai_backup.json', autoSync: false, status: 'unset', lastSync: '', savedTarget: '', error: '', timer: null }
+      ai: { mode: 'task', taskId: null, subtaskId: null, granularity: 'standard', memo: '', loading: false, error: null, triedModel: '', proposals: [] },
+      drive: { url: '', folderId: '', folderName: 'Kami1Mai_Backup', fileName: 'kami1mai_backup.json', autoSync: false, status: 'unset', lastSync: '', error: '', timer: null }
     };
 
     // ==========================================
-    // ユーティリティ関数
+    // ユーティリティ
     // ==========================================
     const uid = function () { return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); };
     const esc = function (s) {
@@ -320,10 +346,10 @@
         (type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white');
       el.textContent = msg;
       root.appendChild(el);
-      setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 250); }, 2400);
+      setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 250); }, 2600);
     };
 
-    // オーバーレイ方式カスタム日付ボックス（高さ44px統一）
+    // オーバーレイ方式カスタム日付ボックス（高さh-11、中央表示）
     const dateBox = function (o) {
       const disp = fmtFull(o.val);
       const boxCls = o.overdue ? 'border-red-300 bg-red-50/60' : 'border-slate-300 bg-white';
@@ -331,13 +357,13 @@
       return '<div class="min-w-0 space-y-1">' +
         '<div class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">' + esc(o.label) + '</div>' +
         '<div class="relative h-11 rounded-xl border ' + boxCls + ' flex items-center justify-center px-2 overflow-hidden">' +
-          '<span data-date-text class="text-sm sm:text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + txtCls + '">' + (disp || '未設定') + '</span>' +
+          '<span data-date-text class="text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + txtCls + '">' + (disp || '未設定') + '</span>' +
           '<input type="date" ' + (o.id ? ('id="' + o.id + '" ') : '') + (o.attrs || '') + ' value="' + esc(o.val || '') + '" class="date-overlay">' +
         '</div>' +
       '</div>';
     };
 
-    // 汎用モーダル＆確認ダイアログ
+    // 汎用3段固定モーダル＆確認ダイアログ
     const closeModal = function () { document.getElementById('modal-root').innerHTML = ''; };
     const openModal = function (o) {
       const root = document.getElementById('modal-root');
@@ -382,9 +408,6 @@
       });
     };
 
-    // ==========================================
-    // ヘッダー高さ自動同期（iPhone上部ズレ防止）
-    // ==========================================
     const syncHeaderHeight = function () {
       const hdr = document.getElementById('app-header');
       const main = document.getElementById('app-main');
@@ -394,7 +417,7 @@
     };
 
     // ==========================================
-    // データ永続化・プリセット・Googleドライブ連携
+    // 永続化・プリセット・Gemini設定・Googleドライブ連携
     // ==========================================
     const sampleTask = function () {
       return {
@@ -415,8 +438,13 @@
       };
     };
 
-    const getGeminiKey = function () { try { return String(localStorage.getItem(GEMINI_KEY) || '').trim(); } catch (_) { return ''; } };
-    const setGeminiKey = function (v) { try { localStorage.setItem(GEMINI_KEY, String(v || '').trim()); } catch (_) {} };
+    const cleanKey = function (v) { return String(v || '').replace(/[\r\n\s]+/g, '').trim(); };
+    const getGeminiKey = function () { try { return cleanKey(localStorage.getItem(GEMINI_KEY)); } catch (_) { return ''; } };
+    const setGeminiKey = function (v) { try { localStorage.setItem(GEMINI_KEY, cleanKey(v)); } catch (_) {} };
+    const getGeminiModel = function () { try { return localStorage.getItem(GEMINI_MODEL_KEY) || 'auto'; } catch (_) { return 'auto'; } };
+    const setGeminiModel = function (v) { try { localStorage.setItem(GEMINI_MODEL_KEY, v || 'auto'); } catch (_) {} };
+    const getResolvedModel = function () { try { return localStorage.getItem(GEMINI_RESOLVED_KEY) || ''; } catch (_) { return ''; } };
+    const setResolvedModel = function (v) { try { localStorage.setItem(GEMINI_RESOLVED_KEY, v || ''); } catch (_) {} };
 
     const loadDriveConfig = function () {
       try {
@@ -428,17 +456,14 @@
         state.drive.fileName = String(d.fileName || 'kami1mai_backup.json').trim() || 'kami1mai_backup.json';
         state.drive.autoSync = Boolean(d.autoSync);
         state.drive.lastSync = String(d.lastSync || '');
-        state.drive.savedTarget = String(d.savedTarget || '');
         state.drive.status = state.drive.url ? (state.drive.lastSync ? 'synced' : 'idle') : 'unset';
       } catch (_) {}
     };
-
     const saveDriveConfig = function () {
       try {
         localStorage.setItem(DRIVE_KEY, JSON.stringify({
           url: state.drive.url, folderId: state.drive.folderId, folderName: state.drive.folderName,
-          fileName: state.drive.fileName, autoSync: state.drive.autoSync,
-          lastSync: state.drive.lastSync, savedTarget: state.drive.savedTarget
+          fileName: state.drive.fileName, autoSync: state.drive.autoSync, lastSync: state.drive.lastSync
         }));
       } catch (_) {}
     };
@@ -489,7 +514,6 @@
         if (j && j.ok === false) throw new Error(j.error || '保存エラー');
         state.drive.status = 'synced';
         state.drive.lastSync = fmtHM();
-        state.drive.savedTarget = (j && j.folderName ? j.folderName : (state.drive.folderId || state.drive.folderName)) + ' / ' + (j && j.fileName ? j.fileName : state.drive.fileName);
         saveDriveConfig(); updateDriveUI();
         if (!silent) toast('Googleドライブに保存しました');
       } catch (e) {
@@ -558,6 +582,85 @@
     };
 
     // ==========================================
+    // Gemini API 404完全対策ヘルパー（自動モデル検出＆実行）
+    // ==========================================
+    const fetchWithTimeout = async function (url, opts, ms) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, ms || 25000);
+      try {
+        const res = await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
+        clearTimeout(timer);
+        return res;
+      } catch (e) {
+        clearTimeout(timer);
+        if (e && e.name === 'AbortError') throw new Error('タイムアウトしました（25秒）');
+        throw e;
+      }
+    };
+
+    // 利用可能なFlash系Geminiモデルを優先検出
+    const detectAvailableGeminiModel = async function (apiKey) {
+      const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey), { method: 'GET' }, 15000);
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        const msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+        throw new Error('モデル一覧取得失敗 (HTTP ' + res.status + '): ' + msg);
+      }
+      const models = (data.models || []).filter(function (m) {
+        return m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') >= 0;
+      }).map(function (m) { return String(m.name).replace(/^models\//, ''); });
+
+      const gemini = models.filter(function (n) { return /^gemini-/i.test(n) && !/embedding|imagen|veo|tts|audio|live|aqa/i.test(n); });
+      if (!gemini.length) throw new Error('利用可能なGeminiモデルが見つかりませんでした');
+
+      const score = function (n) {
+        let s = 0;
+        if (/flash/i.test(n)) s += 100;
+        if (/2\.5/.test(n)) s += 50;
+        else if (/2\.0/.test(n)) s += 40;
+        else if (/1\.5/.test(n)) s += 30;
+        if (/latest|001|002/.test(n)) s += 5;
+        if (/lite/i.test(n)) s -= 5;
+        if (/exp|preview/i.test(n)) s -= 10;
+        return s;
+      };
+      gemini.sort(function (a, b) { return score(b) - score(a); });
+      return gemini[0];
+    };
+
+    // モデル指定実行（auto時または404発生時にListModelsで自動検出して即座に再実行）
+    const callGeminiGenerate = async function (apiKey, payload, preferredModel) {
+      const pref = preferredModel || getGeminiModel();
+      let model = pref === 'auto' ? (getResolvedModel() || 'gemini-2.5-flash') : pref;
+      const runOnce = async function (mName) {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }, 25000);
+        const json = await res.json().catch(function () { return {}; });
+        return { res: res, json: json, model: mName };
+      };
+
+      let out = await runOnce(model);
+      if (out.res.status === 404) {
+        const detected = await detectAvailableGeminiModel(apiKey);
+        if (detected && detected !== model) {
+          out = await runOnce(detected);
+        }
+      }
+      if (!out.res.ok) {
+        const errMsg = (out.json && out.json.error && out.json.error.message) || 'レスポンスエラー';
+        const err = new Error('HTTP ' + out.res.status + ': ' + errMsg);
+        err.triedModel = out.model;
+        throw err;
+      }
+      setResolvedModel(out.model);
+      return out;
+    };
+
+    // ==========================================
     // 1. 紙1枚シートビュー
     // ==========================================
     const renderSheet = function () {
@@ -587,6 +690,7 @@
         const done = task.subtasks.filter(function (s) { return s.completed; }).length;
         const pct = total ? Math.round((done / total) * 100) : 0;
 
+        // サブタスクカード：必ずフラットな兄弟要素（4段構成）
         const subCards = total === 0
           ? '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-7 text-center text-xs sm:text-sm text-slate-500">手順がまだありません。「AI自動分解」または下のボタンから追加してください。</div>'
           : task.subtasks.map(function (st, i) {
@@ -595,9 +699,9 @@
               const over = isOverdue(st.dueDate, st.completed);
               return '<div class="w-full bg-white rounded-xl border border-slate-200 border-l-4 ' + bar + ' shadow-xs p-3 sm:p-3.5 space-y-3 ' + (st.completed ? 'bg-slate-50/80 opacity-80' : '') + '">' +
                 '<div class="flex items-center justify-between gap-2">' +
-                  '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold tabular-nums">No.' + (i + 1) + '</span>' +
+                  '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold tabular-nums">No.' + (i + 1) + '</span>' +
                   '<div class="flex items-center gap-0.5">' +
-                    '<button type="button" data-st-ai="' + st.id + '" title="AIで再分解" class="p-1.5 rounded-lg text-navy hover:bg-blue-50">' + ic('spark') + '</button>' +
+                    '<button type="button" data-st-ai="' + st.id + '" title="AI再分解" class="p-1.5 rounded-lg text-navy hover:bg-blue-50">' + ic('spark') + '</button>' +
                     '<button type="button" data-st-up="' + st.id + '" ' + (i === 0 ? 'disabled' : '') + ' title="上へ" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">' + ic('up') + '</button>' +
                     '<button type="button" data-st-dn="' + st.id + '" ' + (i === total - 1 ? 'disabled' : '') + ' title="下へ" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">' + ic('down') + '</button>' +
                     '<button type="button" data-st-del="' + st.id + '" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash') + '</button>' +
@@ -882,14 +986,14 @@
     };
 
     // ==========================================
-    // 4. モーダル群（鬼五則・新規・テンプレ・書き出し・設定/同期）
+    // 4. モーダル群（鬼五則・新規・テンプレ・書き出し・設定）
     // ==========================================
     const openRulesModal = function () {
       openModal({
         sub: 'TASK MANAGEMENT PRINCIPLES', title: 'タスク管理鬼五則',
         body: '<div class="space-y-3">' + RULES.map(function (r) {
           return '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-xs">' +
-            '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-navy text-white text-xs font-bold whitespace-nowrap">' + r.badge + '</span>' +
+            '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-navy text-white text-xs font-bold whitespace-nowrap shrink-0">' + r.badge + '</span>' +
             '<h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">' + r.title + '</h3>' +
             '<p class="text-xs sm:text-sm text-slate-600 leading-relaxed">' + r.desc + '</p>' +
           '</div>';
@@ -906,7 +1010,7 @@
         const sp = el.parentElement.querySelector('[data-date-text]');
         const t = fmtFull(el.value);
         sp.textContent = t || '未設定';
-        sp.className = 'text-sm sm:text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + (t ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium');
+        sp.className = 'text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + (t ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium');
       };
     };
 
@@ -1047,7 +1151,7 @@
       });
     };
 
-    // PDF / Excel 書き出し
+    // PDF / Excel 書き出し（8列colgroup完全一致）
     const buildPaperHtml = function (task) {
       const idx = state.tasks.findIndex(function (t) { return t.id === task.id; }) + 1;
       const done = task.subtasks.filter(function (s) { return s.completed; }).length;
@@ -1142,23 +1246,38 @@
       document.getElementById('ex-xla').onclick = function () { exportExcel(state.tasks, 'kami1mai_all_' + todayStr() + '.xlsx'); };
     };
 
-    // 設定・Googleドライブ連携モーダル
+    // 設定・データ管理・Googleドライブ連携モーダル
     const openSettingsModal = function () {
       const m = driveMeta();
+      const curModel = getGeminiModel();
+      const resModel = getResolvedModel();
       openModal({
         sub: 'SETTINGS & SYNC', title: '設定・Googleドライブ連携', maxW: 'max-w-lg',
         body:
           '<div class="space-y-4">' +
-            '<div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">' +
-              '<h3 class="text-xs font-bold text-slate-800">AI自動分解（Gemini APIキー）</h3>' +
-              '<p class="text-[11px] text-slate-500 leading-relaxed">AI自動分解に使用するGemini APIキーをブラウザ内に保存します。</p>' +
-              '<div class="flex gap-1.5">' +
-                '<div class="relative flex-1 min-w-0">' +
-                  '<input id="st-gkey" type="password" value="' + esc(getGeminiKey()) + '" placeholder="AIza..." class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy">' +
-                  '<button id="st-gtog" type="button" title="表示切替" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">' + ic('eye', 'w-4 h-4') + '</button>' +
-                '</div>' +
-                '<button id="st-gsave" type="button" class="px-3.5 py-2 rounded-lg bg-navy text-white text-xs font-semibold shrink-0">保存</button>' +
+            '<div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<h3 class="text-sm font-bold text-slate-900">Gemini API設定（AI自動分解）</h3>' +
+                (resModel ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">前回成功: ' + esc(resModel) + '</span>' : '') +
               '</div>' +
+              '<div class="space-y-1">' +
+                '<label for="st-gkey" class="block text-xs font-semibold text-slate-700">Gemini APIキー</label>' +
+                '<div class="relative">' +
+                  '<input id="st-gkey" type="password" value="' + esc(getGeminiKey()) + '" placeholder="AIza..." class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy">' +
+                  '<button id="st-gtog" type="button" title="表示切替" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">' + ic('eye', 'w-4 h-4') + '</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="space-y-1">' +
+                '<label for="st-gmod" class="block text-xs font-semibold text-slate-700">使用モデル</label>' +
+                '<select id="st-gmod" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:border-navy">' +
+                  MODEL_OPTIONS.map(function (o) { return '<option value="' + o.id + '" ' + (curModel === o.id ? 'selected' : '') + '>' + o.label + '</option>'; }).join('') +
+                '</select>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-2">' +
+                '<button id="st-gsave" type="button" class="py-2 rounded-lg bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light">API設定を保存</button>' +
+                '<button id="st-gtest" type="button" class="py-2 rounded-lg border border-navy/30 bg-white text-navy text-xs sm:text-sm font-semibold hover:bg-slate-50">接続テスト</button>' +
+              '</div>' +
+              '<div id="st-gmsg" class="hidden text-xs rounded-lg px-3 py-2 border leading-relaxed"></div>' +
             '</div>' +
 
             '<div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-navy p-4 space-y-3">' +
@@ -1212,10 +1331,29 @@
       });
 
       const gInp = document.getElementById('st-gkey');
+      const gMod = document.getElementById('st-gmod');
+      const gMsg = document.getElementById('st-gmsg');
       document.getElementById('st-gtog').onclick = function () { gInp.type = gInp.type === 'password' ? 'text' : 'password'; };
       document.getElementById('st-gsave').onclick = function () {
         setGeminiKey(gInp.value);
-        toast(gInp.value.trim() ? 'Gemini APIキーを保存しました' : 'APIキーをクリアしました');
+        setGeminiModel(gMod.value);
+        gInp.value = getGeminiKey();
+        toast('Gemini API設定を保存しました');
+      };
+      document.getElementById('st-gtest').onclick = async function () {
+        const key = cleanKey(gInp.value);
+        if (!key) { toast('先にAPIキーを入力してください', 'error'); return; }
+        setGeminiKey(key); setGeminiModel(gMod.value); gInp.value = key;
+        gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-blue-50 border-blue-200 text-blue-800';
+        gMsg.textContent = '接続テスト中...';
+        try {
+          const out = await callGeminiGenerate(key, { contents: [{ parts: [{ text: 'OKとだけ返答してください' }] }] }, gMod.value);
+          gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-emerald-50 border-emerald-200 text-emerald-800 font-semibold';
+          gMsg.textContent = '接続成功！使用モデル: ' + out.model;
+        } catch (e) {
+          gMsg.className = 'text-xs rounded-lg px-3 py-2 border bg-red-50 border-red-200 text-red-700';
+          gMsg.textContent = '接続失敗' + (e.triedModel ? '（試行: ' + e.triedModel + '）' : '') + '：' + (e.message || '不明なエラー');
+        }
       };
 
       const fid = document.getElementById('dr-fid');
@@ -1269,7 +1407,7 @@
     };
 
     // ==========================================
-    // 5. AI自動タスク分解（Gemini 2.5 Flash）
+    // 5. AI自動タスク分解
     // ==========================================
     const runAiDecompose = async function () {
       const apiKey = getGeminiKey();
@@ -1277,14 +1415,15 @@
       const task = state.tasks.find(function (t) { return t.id === state.ai.taskId; });
       if (!task) return;
       const sub = state.ai.mode === 'subtask' ? task.subtasks.find(function (s) { return s.id === state.ai.subtaskId; }) : null;
-      state.ai.loading = true; state.ai.error = null; state.ai.proposals = []; renderAiModal();
+      state.ai.loading = true; state.ai.error = null; state.ai.triedModel = ''; state.ai.proposals = [];
+      renderAiModal();
 
       const start = (sub && sub.startDate) || task.startDate || todayStr();
       const due = (sub && sub.dueDate) || task.dueDate || addDays(start, 5);
       const sys = [
         'あなたは「紙1枚タスク管理」と「タスク管理鬼五則」の専門コーチです。',
-        '1. 抽象表現を避け、今すぐ動ける具体的な動詞で手順を書く。',
-        '2. 他者への依頼や質問は必ず「依頼(self)」と「返答待ち(other)」のペアにする。',
+        '1. 抽象表現を避け、今すぐ5分で動ける具体的な動詞で手順を書く。',
+        '2. 他者への依頼・質問は必ず「依頼(self)」と「返答待ち(other)」のペアにする。',
         '3. statusは self / other / planned / someday のいずれか。',
         '4. 全手順に YYYY-MM-DD 形式で startDate と dueDate を ' + start + '〜' + due + ' の範囲内で割り当てる。',
         state.ai.granularity === 'micro' ? '超細分化：5〜15分で動ける最小単位で8〜12手順。' : '標準：すぐ動ける具体的な5〜8手順。'
@@ -1293,38 +1432,30 @@
         ? '親タスク「' + task.title + '」の手順「' + sub.title + '」をさらに細分化してください。補足：' + (state.ai.memo || 'なし')
         : 'タスク「' + task.title + '」を完了に必要な手順へ分解してください。補足：' + (state.ai.memo || 'なし');
 
-      const ctrl = new AbortController();
-      const timer = setTimeout(function () { ctrl.abort(); }, 25000);
-      try {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: ctrl.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sys }] },
-            contents: [{ parts: [{ text: userText }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    title: { type: 'STRING' },
-                    status: { type: 'STRING', enum: ['self', 'other', 'planned', 'someday'] },
-                    startDate: { type: 'STRING' },
-                    dueDate: { type: 'STRING' }
-                  },
-                  required: ['title', 'status', 'startDate', 'dueDate']
-                }
-              }
+      const payload = {
+        systemInstruction: { parts: [{ text: sys }] },
+        contents: [{ parts: [{ text: userText }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING' },
+                status: { type: 'STRING', enum: ['self', 'other', 'planned', 'someday'] },
+                startDate: { type: 'STRING' },
+                dueDate: { type: 'STRING' }
+              },
+              required: ['title', 'status', 'startDate', 'dueDate']
             }
-          })
-        });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error('APIエラー (HTTP ' + res.status + ')');
-        const json = await res.json();
-        const txt = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+          }
+        }
+      };
+
+      try {
+        const out = await callGeminiGenerate(apiKey, payload);
+        const txt = out.json && out.json.candidates && out.json.candidates[0] && out.json.candidates[0].content && out.json.candidates[0].content.parts && out.json.candidates[0].content.parts[0] && out.json.candidates[0].content.parts[0].text;
         const arr = JSON.parse(txt || '[]');
         if (!Array.isArray(arr) || !arr.length) throw new Error('提案を取得できませんでした');
         state.ai.proposals = arr.map(function (p) {
@@ -1336,15 +1467,15 @@
           };
         });
       } catch (e) {
-        clearTimeout(timer);
-        state.ai.error = e && e.name === 'AbortError' ? 'タイムアウトしました（25秒）' : (e && e.message ? e.message : 'AI分解に失敗しました');
+        state.ai.error = e && e.message ? e.message : 'AI分解に失敗しました';
+        state.ai.triedModel = (e && e.triedModel) || getGeminiModel();
       } finally {
         state.ai.loading = false; renderAiModal();
       }
     };
 
     const openAiModal = function (mode, taskId, subtaskId, autoRun) {
-      state.ai = { mode: mode, taskId: taskId, subtaskId: subtaskId, granularity: 'standard', memo: '', loading: false, error: null, proposals: [] };
+      state.ai = { mode: mode, taskId: taskId, subtaskId: subtaskId, granularity: 'standard', memo: '', loading: false, error: null, triedModel: '', proposals: [] };
       renderAiModal();
       if (autoRun) runAiDecompose();
     };
@@ -1359,12 +1490,19 @@
       if (noKey) {
         resHtml = '<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">' +
           '<p class="text-xs sm:text-sm font-semibold text-amber-900">AI自動分解を使うにはGemini APIキーの設定が必要です。</p>' +
-          '<button id="ai-open-set" type="button" class="px-3.5 py-2 rounded-lg bg-navy text-white text-xs font-bold">設定モーダルを開く</button>' +
+          '<button id="ai-open-set" type="button" class="px-3.5 py-2 rounded-lg bg-navy text-white text-xs font-bold">API設定を開く</button>' +
         '</div>';
       } else if (state.ai.loading) {
         resHtml = '<div class="py-8 text-center space-y-2.5"><div class="w-8 h-8 border-4 border-navy/20 border-t-navy rounded-full animate-spin mx-auto"></div><p class="text-xs sm:text-sm font-semibold text-slate-700">鬼五則に沿って分解しています...</p></div>';
       } else if (state.ai.error) {
-        resHtml = '<div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-xs sm:text-sm font-semibold text-red-700">' + esc(state.ai.error) + '</p><button id="ai-retry" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">再試行</button></div>';
+        resHtml = '<div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2.5">' +
+          '<p class="text-xs sm:text-sm font-bold text-red-700 break-words">' + esc(state.ai.error) + '</p>' +
+          (state.ai.triedModel ? '<p class="text-[11px] text-red-600">試行モデル: ' + esc(state.ai.triedModel) + '</p>' : '') +
+          '<div class="flex flex-wrap gap-2">' +
+            '<button id="ai-retry" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">再試行</button>' +
+            '<button id="ai-open-set" type="button" class="px-3.5 py-1.5 rounded-lg border border-red-300 bg-white text-red-700 text-xs font-bold">API設定を開く</button>' +
+          '</div>' +
+        '</div>';
       } else if (state.ai.proposals.length) {
         resHtml = '<div class="space-y-2">' + state.ai.proposals.map(function (p, i) {
           const sm = ST_MAP[p.status] || ST_MAP.self;
@@ -1438,7 +1576,7 @@
     };
 
     // ==========================================
-    // 6. 全体描画・初期化
+    // 6. ナビゲーション・初期化
     // ==========================================
     const renderNav = function () {
       const items = [

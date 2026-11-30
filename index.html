@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" href="apple-touch-icon.png">
+  <link rel="shortcut icon" type="image/png" href="apple-touch-icon.png">
   <title>紙1枚タスク管理 - 鬼五則フレームワーク</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -69,20 +70,21 @@
       cursor: pointer;
     }
     textarea.auto-ta { resize: none; overflow: hidden; }
-    .paper-table { width: 100%; border-collapse: collapse; font-size: 11px; color: #0f172a; }
-    .paper-table th, .paper-table td { border: 1px solid #334155; padding: 5px 6px; vertical-align: middle; }
+    .paper-table { width: 100%; table-layout: fixed; border-collapse: collapse; box-sizing: border-box; font-size: 11px; color: #0f172a; }
+    .paper-table th, .paper-table td { border: 1px solid #334155; padding: 5px 6px; vertical-align: middle; box-sizing: border-box; word-break: break-word; }
     .paper-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
     .paper-circle {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
+      width: 26px;
+      height: 26px;
       border: 1.5px solid #0f172a;
       border-radius: 9999px;
       font-weight: 700;
       font-size: 10px;
       line-height: 1;
+      white-space: nowrap;
     }
     #print-sheet-area { display: none; }
     @media print {
@@ -1050,22 +1052,35 @@
       const idx = state.tasks.findIndex(function (t) { return t.id === task.id; }) + 1;
       const done = task.subtasks.filter(function (s) { return s.completed; }).length;
       const pct = task.subtasks.length ? Math.round((done / task.subtasks.length) * 100) : 0;
+      const colgroup =
+        '<colgroup>' +
+          '<col style="width:7%;">' +
+          '<col style="width:43%;">' +
+          '<col style="width:8%;">' +
+          '<col style="width:8%;">' +
+          '<col style="width:8%;">' +
+          '<col style="width:8%;">' +
+          '<col style="width:9%;">' +
+          '<col style="width:9%;">' +
+        '</colgroup>';
       const rows = task.subtasks.map(function (st, i) {
         const c = function (id, lbl) {
-          return '<td style="text-align:center;">' + (st.status === id ? '<span class="paper-circle">' + lbl + '</span>' : '<span style="color:#94a3b8;">' + lbl + '</span>') + '</td>';
+          return '<td style="text-align:center;padding:4px 2px;">' + (st.status === id ? '<span class="paper-circle">' + lbl + '</span>' : '<span style="color:#94a3b8;font-size:10px;">' + lbl + '</span>') + '</td>';
         };
         return '<tr><td style="text-align:center;">' + (i + 1) + '</td><td>' + (st.completed ? '<s>' + esc(st.title) + '</s>' : esc(st.title)) + '</td>' +
           c('self', '自分') + c('other', '相手') + c('planned', '予定') + c('someday', 'いつか') +
-          '<td style="text-align:center;">' + fmtMD(st.startDate) + '</td><td style="text-align:center;">' + fmtMD(st.dueDate) + '</td></tr>';
+          '<td style="text-align:center;white-space:nowrap;">' + fmtMD(st.startDate) + '</td><td style="text-align:center;white-space:nowrap;">' + fmtMD(st.dueDate) + '</td></tr>';
       }).join('');
-      return '<div style="background:#fff;padding:14px;color:#0f172a;">' +
+      return '<div style="background:#fff;padding:14px;color:#0f172a;box-sizing:border-box;">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a5f;padding-bottom:6px;margin-bottom:10px;">' +
           '<div style="font-size:14px;font-weight:700;color:#1e3a5f;">紙1枚タスク管理シート</div>' +
           '<div style="font-size:10px;color:#475569;">進捗: ' + done + '/' + task.subtasks.length + '（' + pct + '%） / 出力日: ' + fmtFull(todayStr()) + '</div>' +
         '</div>' +
-        '<table class="paper-table" style="margin-bottom:12px;"><thead><tr><th style="width:40px;">No.</th><th>タスク</th><th style="width:60px;">着手日</th><th style="width:60px;">締切日</th></tr></thead>' +
-        '<tbody><tr><td style="text-align:center;font-weight:700;">' + idx + '</td><td style="font-weight:700;font-size:12px;">' + esc(task.title) + '</td><td style="text-align:center;">' + fmtMD(task.startDate) + '</td><td style="text-align:center;">' + fmtMD(task.dueDate) + '</td></tr></tbody></table>' +
-        '<table class="paper-table"><thead><tr><th style="width:36px;">No.</th><th>サブタスク</th><th colspan="4" style="width:136px;">ステータス</th><th style="width:54px;">着手日</th><th style="width:54px;">締切日</th></tr></thead>' +
+        '<table class="paper-table" style="margin-bottom:12px;">' + colgroup +
+        '<thead><tr><th>No.</th><th colspan="5">タスク</th><th>着手日</th><th>締切日</th></tr></thead>' +
+        '<tbody><tr><td style="text-align:center;font-weight:700;">' + idx + '</td><td colspan="5" style="font-weight:700;font-size:12px;">' + esc(task.title) + '</td><td style="text-align:center;white-space:nowrap;">' + fmtMD(task.startDate) + '</td><td style="text-align:center;white-space:nowrap;">' + fmtMD(task.dueDate) + '</td></tr></tbody></table>' +
+        '<table class="paper-table">' + colgroup +
+        '<thead><tr><th>No.</th><th>サブタスク</th><th colspan="4">ステータス</th><th>着手日</th><th>締切日</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:14px;">サブタスクなし</td></tr>') + '</tbody></table></div>';
     };
 
@@ -1078,19 +1093,19 @@
           ['No.', 'タスク', '', '', '', '', '着手日', '締切日'],
           [idx + 1, t.title || '無題のタスク', '', '', '', '', fmtFull(t.startDate), fmtFull(t.dueDate)],
           [],
-          ['No.', 'サブタスク', '自分', '相手', '予定', 'いつか', '着手日', '締切日', '完了']
+          ['No.', 'サブタスク', '自分', '相手', '予定', 'いつか', '着手日', '締切日']
         ];
         t.subtasks.forEach(function (st, i) {
           rows.push([
-            i + 1, st.title,
+            i + 1, (st.completed ? '【済】' : '') + st.title,
             st.status === 'self' ? '◯' : '', st.status === 'other' ? '◯' : '',
             st.status === 'planned' ? '◯' : '', st.status === 'someday' ? '◯' : '',
-            fmtFull(st.startDate), fmtFull(st.dueDate), st.completed ? '済' : ''
+            fmtFull(st.startDate), fmtFull(st.dueDate)
           ]);
         });
         const ws = XLSX.utils.aoa_to_sheet(rows);
         ws['!merges'] = [{ s: { r: 0, c: 1 }, e: { r: 0, c: 5 } }, { s: { r: 1, c: 1 }, e: { r: 1, c: 5 } }];
-        ws['!cols'] = [{ wch: 6 }, { wch: 36 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 7 }, { wch: 12 }, { wch: 12 }, { wch: 6 }];
+        ws['!cols'] = [{ wch: 6 }, { wch: 38 }, { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 8 }, { wch: 12 }, { wch: 12 }];
         let name = String(t.title || ('シート' + (idx + 1))).replace(/[\\/?*[\]:]/g, '').trim().slice(0, 28) || ('シート' + (idx + 1));
         if (used[name]) { used[name] += 1; name = name.slice(0, 25) + '_' + used[name]; } else { used[name] = 1; }
         XLSX.utils.book_append_sheet(wb, ws, name);

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="紙1枚タスク">
@@ -10,9 +10,6 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" href="apple-touch-icon.png">
   <title>紙1枚タスク管理 - 鬼五則フレームワーク</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -21,7 +18,6 @@
       tailwind.config = {
         theme: {
           extend: {
-            fontFamily: { sans: ['Inter', 'Noto Sans JP', 'sans-serif'] },
             colors: { navy: { DEFAULT: '#1E3A5F', light: '#2B4E7C', dark: '#152A45' } }
           }
         }
@@ -29,13 +25,13 @@
     }
   </script>
   <style>
-    :root { --header-h: calc(108px + env(safe-area-inset-top)); }
     html, body {
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Inter", "Noto Sans JP", sans-serif;
       background-color: #f8fafc;
-      color: #1E293B;
+      color: #0f172a;
       overscroll-behavior-y: none;
       -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
     }
     #app-header {
       position: fixed;
@@ -48,49 +44,77 @@
       padding-top: env(safe-area-inset-top);
     }
     #app-main {
-      padding-top: calc(var(--header-h) + 16px);
-      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+      padding-top: 112px;
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .date-overlay { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 10; font-size: 16px; }
-    .date-overlay::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
+    .date-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 10;
+      font-size: 16px;
+    }
+    .date-overlay::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+    }
     textarea.auto-ta { resize: none; overflow: hidden; }
-    .paper-table { width: 100%; border-collapse: collapse; font-size: 11px; color: #0F172A; }
+    .paper-table { width: 100%; border-collapse: collapse; font-size: 11px; color: #0f172a; }
     .paper-table th, .paper-table td { border: 1px solid #334155; padding: 5px 6px; vertical-align: middle; }
-    .paper-table th { background: #E2E8F0; font-weight: 700; text-align: center; }
-    .paper-circle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1.5px solid #0F172A; border-radius: 9999px; font-weight: 700; font-size: 10px; line-height: 1; }
+    .paper-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
+    .paper-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border: 1.5px solid #0f172a;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 10px;
+      line-height: 1;
+    }
     #print-sheet-area { display: none; }
     @media print {
-      body { background: #fff !important; margin: 0; padding: 0; }
+      body { background: #ffffff !important; margin: 0; padding: 0; }
       body > *:not(#print-sheet-area) { display: none !important; }
-      #print-sheet-area { display: block !important; width: 100%; padding: 0; margin: 0; }
+      #print-sheet-area { display: block !important; width: 100%; }
       @page { size: A4 portrait; margin: 12mm; }
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- 完全不透明の固定ヘッダー（iPhoneノッチ・ステータスバー対応） -->
+  <!-- 完全不透明の固定ヘッダー（iPhoneセーフエリア対応） -->
   <header id="app-header">
-    <div class="max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2 min-w-0">
-        <div id="hdr-logo" class="w-8 h-8 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-          <img src="apple-touch-icon.png" alt="紙1枚タスク" class="w-full h-full object-cover" onerror="this.remove();document.getElementById('hdr-logo-fallback').classList.remove('hidden');">
-          <span id="hdr-logo-fallback" class="hidden w-full h-full flex items-center justify-center"></span>
+        <div class="w-8 h-8 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="apple-touch-icon.png" alt="紙1枚タスク" class="w-full h-full object-cover" onerror="this.remove();document.getElementById('hdr-logo-fb').classList.remove('hidden');">
+          <span id="hdr-logo-fb" class="hidden w-full h-full flex items-center justify-center"></span>
         </div>
         <h1 class="font-bold text-slate-900 tracking-tight text-sm sm:text-base whitespace-nowrap">
           <span class="sm:hidden">紙1枚タスク</span><span class="hidden sm:inline">紙1枚タスク管理</span>
         </h1>
       </div>
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        <button id="btn-templates" type="button" class="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 whitespace-nowrap"></button>
-        <button id="btn-rules" type="button" class="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-navy bg-slate-100 hover:bg-slate-200 whitespace-nowrap"></button>
-        <button id="btn-backup" type="button" class="relative inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 whitespace-nowrap" title="データ管理・Googleドライブ連携"></button>
+        <button id="btn-templates" type="button" class="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 whitespace-nowrap"></button>
+        <button id="btn-rules" type="button" class="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-navy bg-slate-100 hover:bg-slate-200 whitespace-nowrap"></button>
+        <button id="btn-settings" type="button" class="relative inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap" title="設定・Googleドライブ同期"></button>
       </div>
     </div>
     <div class="max-w-3xl mx-auto px-2 sm:px-4 border-t border-slate-100 bg-white">
-      <nav id="main-nav" class="grid grid-cols-3" aria-label="メインメニュー"></nav>
+      <nav id="main-nav" class="grid grid-cols-3" aria-label="メインタブ"></nav>
     </div>
   </header>
 
@@ -101,7 +125,7 @@
     <section id="view-balls" class="hidden space-y-4"></section>
   </main>
 
-  <!-- 共通モーダル・確認ダイアログ・トースト・印刷領域 -->
+  <!-- 汎用モーダル・確認ダイアログ・トースト・印刷領域 -->
   <div id="modal-root"></div>
   <div id="confirm-root"></div>
   <div id="toast-root" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center w-[92%] max-w-sm"></div>
@@ -109,236 +133,422 @@
 
   <script>
   (function () {
-    const STORAGE_KEY = 'one_sheet_task_manager_v1';
-    const DRIVE_KEY = 'one_sheet_drive_config_v2';
-    const GEMINI_KEY_STORAGE = 'one_sheet_gemini_key_v1';
-    const DEFAULT_GEMINI_API_KEY = '';
+    'use strict';
 
-    const getStoredGeminiKey = function () {
-      try { return String(localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim(); } catch (_) { return ''; }
-    };
-    const saveStoredGeminiKey = function (k) {
-      try { localStorage.setItem(GEMINI_KEY_STORAGE, String(k || '').trim()); } catch (_) {}
-    };
-    const getGeminiUrl = function () {
-      const key = getStoredGeminiKey() || DEFAULT_GEMINI_API_KEY;
-      return 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + encodeURIComponent(key);
+    // ==========================================
+    // 定数・アイコン定義・GASコード
+    // ==========================================
+    const STORAGE_KEY = 'kami1mai_app_data_v2';
+    const DRIVE_KEY = 'kami1mai_drive_cfg_v2';
+    const GEMINI_KEY = 'kami1mai_gemini_key_v1';
+
+    const STATUSES = [
+      { id: 'self', label: '自分', border: 'border-l-blue-500', active: 'border-blue-500 bg-blue-50 text-blue-700', badge: 'border-blue-200 bg-blue-50 text-blue-700' },
+      { id: 'other', label: '相手', border: 'border-l-orange-500', active: 'border-orange-500 bg-orange-50 text-orange-700', badge: 'border-orange-200 bg-orange-50 text-orange-700' },
+      { id: 'planned', label: '予定', border: 'border-l-purple-500', active: 'border-purple-500 bg-purple-50 text-purple-700', badge: 'border-purple-200 bg-purple-50 text-purple-700' },
+      { id: 'someday', label: 'いつか', border: 'border-l-slate-400', active: 'border-slate-400 bg-slate-100 text-slate-700', badge: 'border-slate-200 bg-slate-100 text-slate-600' }
+    ];
+    const ST_MAP = STATUSES.reduce(function (m, s) { m[s.id] = s; return m; }, {});
+
+    const RULES = [
+      { badge: '一【出力】', title: 'タスクは書き出せ、覚えようとするな！', desc: '頭の中だけで管理せず、すべてを「紙1枚」シートに書き出して見える化します。' },
+      { badge: '二【分解】', title: 'タスクは「できる」手順へ分解しろ！', desc: 'できることしか人はしない。完了に必要な工程をすべて具体的なサブタスクへ分解します。' },
+      { badge: '三【責任】', title: '実行者をハッキリさせろ！', desc: '実行者のバトンを渡すことで仕事は進む。各手順が「自分」「相手」「予定」「いつか」のどれかを明確にします。' },
+      { badge: '四【期間】', title: 'すべての手順に着手日と締切日をつけろ！', desc: '期限なき計画は絵に描いた餅にすぎない。すべての手順に開始日と期限を設定します。' },
+      { badge: '五【集中】', title: '今やる手順にだけ目を向けろ！', desc: 'わき見運転は事故のもと。集中モードで今すぐ取り組む1手順だけに意識を向けます。' }
+    ];
+
+    const ICON_PATHS = {
+      doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+      tpl: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+      book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+      cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+      table: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
+      bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+      up: '<polyline points="18 15 12 9 6 15"/>',
+      down: '<polyline points="6 9 12 15 18 9"/>',
+      right: '<polyline points="9 18 15 12 9 6"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
+      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+      print: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+      eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
     };
 
+    const ic = function (name, cls, sw) {
+      return '<svg class="' + (cls || 'w-4 h-4') + ' shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + (ICON_PATHS[name] || '') + '</svg>';
+    };
+
+    const GAS_CODE = [
+      'function getTargetFolder_(folderId, folderName) {',
+      '  if (folderId) {',
+      '    return DriveApp.getFolderById(folderId);',
+      '  }',
+      '  var name = folderName || "Kami1Mai_Backup";',
+      '  var it = DriveApp.getFoldersByName(name);',
+      '  return it.hasNext() ? it.next() : DriveApp.createFolder(name);',
+      '}',
+      '',
+      'function jsonOut_(obj) {',
+      '  return ContentService.createTextOutput(JSON.stringify(obj))',
+      '    .setMimeType(ContentService.MimeType.JSON);',
+      '}',
+      '',
+      'function doPost(e) {',
+      '  try {',
+      '    var body = JSON.parse(e.postData.contents);',
+      '    var folder = getTargetFolder_(body.folderId || "", body.folderName || "Kami1Mai_Backup");',
+      '    var fileName = body.fileName || "kami1mai_backup.json";',
+      '    var content = JSON.stringify(body.data, null, 2);',
+      '    var files = folder.getFilesByName(fileName);',
+      '    if (files.hasNext()) {',
+      '      files.next().setContent(content);',
+      '    } else {',
+      '      folder.createFile(fileName, content, MimeType.PLAIN_TEXT);',
+      '    }',
+      '    return jsonOut_({ ok: true, folderName: folder.getName(), fileName: fileName });',
+      '  } catch (err) {',
+      '    return jsonOut_({ ok: false, error: String(err) });',
+      '  }',
+      '}',
+      '',
+      'function doGet(e) {',
+      '  try {',
+      '    var p = (e && e.parameter) || {};',
+      '    var folder = getTargetFolder_(p.folderId || "", p.folderName || "Kami1Mai_Backup");',
+      '    var fileName = p.fileName || "kami1mai_backup.json";',
+      '    var files = folder.getFilesByName(fileName);',
+      '    if (!files.hasNext()) {',
+      '      return jsonOut_({ ok: true, found: false, folderName: folder.getName(), fileName: fileName });',
+      '    }',
+      '    var text = files.next().getBlob().getDataAsString("UTF-8");',
+      '    return jsonOut_({ ok: true, found: true, folderName: folder.getName(), fileName: fileName, data: JSON.parse(text) });',
+      '  } catch (err) {',
+      '    return jsonOut_({ ok: false, error: String(err) });',
+      '  }',
+      '}'
+    ].join('\n');
+
+    // ==========================================
+    // 状態管理
+    // ==========================================
+    const state = {
+      tasks: [],
+      templates: [],
+      activeTaskId: null,
+      activeTab: 'sheet',
+      focusScope: 'current',
+      ballFilter: 'self',
+      ai: { mode: 'task', taskId: null, subtaskId: null, granularity: 'standard', memo: '', loading: false, error: null, proposals: [] },
+      drive: { url: '', folderId: '', folderName: 'Kami1Mai_Backup', fileName: 'kami1mai_backup.json', autoSync: false, status: 'unset', lastSync: '', savedTarget: '', error: '', timer: null }
+    };
+
+    // ==========================================
+    // ユーティリティ関数
+    // ==========================================
+    const uid = function () { return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); };
+    const esc = function (s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+    const todayStr = function () {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    const fmtFull = function (v) { return v ? String(v).replace(/-/g, '/') : ''; };
+    const fmtMD = function (v) {
+      if (!v) return '-';
+      const p = String(v).split('-');
+      return p.length === 3 ? (Number(p[1]) + '/' + Number(p[2])) : v;
+    };
+    const fmtHM = function () {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    };
+    const isOverdue = function (due, completed) { return Boolean(due && !completed && due < todayStr()); };
+    const addDays = function (base, days) {
+      if (!base) return '';
+      const d = new Date(base + 'T00:00:00');
+      if (isNaN(d.getTime())) return '';
+      d.setDate(d.getDate() + Number(days || 0));
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    const diffDays = function (from, to) {
+      if (!from || !to) return null;
+      const a = new Date(from + 'T00:00:00'), b = new Date(to + 'T00:00:00');
+      if (isNaN(a.getTime()) || isNaN(b.getTime())) return null;
+      return Math.round((b - a) / 86400000);
+    };
+    const extractFolderId = function (raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const m = s.match(/\/folders\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      return m ? m[1] : s;
+    };
+    const autoResize = function (ta) {
+      if (!ta) return;
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(24, ta.scrollHeight) + 'px';
+    };
+    const copyText = function (text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (_) { return false; }
+    };
+
+    const toast = function (msg, type) {
+      const root = document.getElementById('toast-root');
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-lg transition ' +
+        (type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white');
+      el.textContent = msg;
+      root.appendChild(el);
+      setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 250); }, 2400);
+    };
+
+    // オーバーレイ方式カスタム日付ボックス（高さ44px統一）
+    const dateBox = function (o) {
+      const disp = fmtFull(o.val);
+      const boxCls = o.overdue ? 'border-red-300 bg-red-50/60' : 'border-slate-300 bg-white';
+      const txtCls = o.overdue ? 'text-red-600 font-bold' : (disp ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium');
+      return '<div class="min-w-0 space-y-1">' +
+        '<div class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">' + esc(o.label) + '</div>' +
+        '<div class="relative h-11 rounded-xl border ' + boxCls + ' flex items-center justify-center px-2 overflow-hidden">' +
+          '<span data-date-text class="text-sm sm:text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + txtCls + '">' + (disp || '未設定') + '</span>' +
+          '<input type="date" ' + (o.id ? ('id="' + o.id + '" ') : '') + (o.attrs || '') + ' value="' + esc(o.val || '') + '" class="date-overlay">' +
+        '</div>' +
+      '</div>';
+    };
+
+    // 汎用モーダル＆確認ダイアログ
+    const closeModal = function () { document.getElementById('modal-root').innerHTML = ''; };
+    const openModal = function (o) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML =
+        '<div id="modal-bg" class="fixed inset-0 z-50 bg-slate-900/50 p-3 sm:p-4 flex items-center justify-center">' +
+          '<div class="w-full ' + (o.maxW || 'max-w-md') + ' max-h-[88vh] bg-slate-50 rounded-2xl shadow-xl border border-slate-200 flex flex-col overflow-hidden">' +
+            '<div class="shrink-0 bg-navy text-white px-4 py-3.5 flex items-center justify-between gap-2">' +
+              '<div class="min-w-0">' +
+                (o.sub ? '<div class="text-[10px] font-bold tracking-wider uppercase text-blue-200">' + esc(o.sub) + '</div>' : '') +
+                '<h2 class="text-sm sm:text-base font-bold truncate">' + esc(o.title) + '</h2>' +
+              '</div>' +
+              '<button type="button" data-close-modal class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 shrink-0">' + ic('close', 'w-5 h-5') + '</button>' +
+            '</div>' +
+            '<div class="flex-1 overflow-y-auto p-4">' + o.body + '</div>' +
+            (o.footer ? '<div class="shrink-0 bg-white border-t border-slate-200 px-4 py-3">' + o.footer + '</div>' : '') +
+          '</div>' +
+        '</div>';
+      root.querySelector('#modal-bg').onclick = function (e) { if (e.target.id === 'modal-bg') closeModal(); };
+      root.querySelectorAll('[data-close-modal]').forEach(function (b) { b.onclick = closeModal; });
+    };
+
+    const confirmBox = function (title, msg, okText) {
+      return new Promise(function (resolve) {
+        const root = document.getElementById('confirm-root');
+        root.innerHTML =
+          '<div id="cf-bg" class="fixed inset-0 z-50 bg-slate-900/50 p-4 flex items-center justify-center">' +
+            '<div class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">' +
+              '<div class="p-4 space-y-2">' +
+                '<h3 class="text-base font-bold text-slate-900">' + esc(title) + '</h3>' +
+                '<p class="text-xs sm:text-sm text-slate-600 leading-relaxed">' + esc(msg) + '</p>' +
+              '</div>' +
+              '<div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">' +
+                '<button id="cf-no" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200">キャンセル</button>' +
+                '<button id="cf-ok" type="button" class="px-4 py-2 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light">' + esc(okText || 'OK') + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        const done = function (val) { root.innerHTML = ''; resolve(val); };
+        root.querySelector('#cf-no').onclick = function () { done(false); };
+        root.querySelector('#cf-ok').onclick = function () { done(true); };
+        root.querySelector('#cf-bg').onclick = function (e) { if (e.target.id === 'cf-bg') done(false); };
+      });
+    };
+
+    // ==========================================
+    // ヘッダー高さ自動同期（iPhone上部ズレ防止）
+    // ==========================================
     const syncHeaderHeight = function () {
       const hdr = document.getElementById('app-header');
-      if (hdr) {
-        const h = Math.ceil(hdr.getBoundingClientRect().height);
-        if (h > 0) document.documentElement.style.setProperty('--header-h', h + 'px');
+      const main = document.getElementById('app-main');
+      if (hdr && main && hdr.offsetHeight > 0) {
+        main.style.paddingTop = (hdr.offsetHeight + 14) + 'px';
       }
     };
+
+    // ==========================================
+    // データ永続化・プリセット・Googleドライブ連携
+    // ==========================================
+    const sampleTask = function () {
+      return {
+        id: uid(),
+        title: '田中商事に見積書を送付する',
+        startDate: '2026-04-11',
+        dueDate: '2026-04-16',
+        subtasks: [
+          { id: uid(), title: '資材部に製品価格を質問', status: 'self', startDate: '2026-04-11', dueDate: '2026-04-11', completed: false },
+          { id: uid(), title: '資材部から返答', status: 'other', startDate: '2026-04-11', dueDate: '2026-04-14', completed: false },
+          { id: uid(), title: '同僚Aさんに製品価格の再確認', status: 'self', startDate: '2026-04-14', dueDate: '2026-04-14', completed: false },
+          { id: uid(), title: '同僚Aさんから返答', status: 'other', startDate: '2026-04-14', dueDate: '2026-04-14', completed: false },
+          { id: uid(), title: '見積書作成', status: 'self', startDate: '2026-04-15', dueDate: '2026-04-16', completed: false },
+          { id: uid(), title: '上司Bさんに見積書内容の確認依頼', status: 'self', startDate: '2026-04-16', dueDate: '2026-04-16', completed: false },
+          { id: uid(), title: '上司Bさんから返答', status: 'other', startDate: '2026-04-16', dueDate: '2026-04-16', completed: false },
+          { id: uid(), title: '見積書送付', status: 'self', startDate: '2026-04-16', dueDate: '2026-04-16', completed: false }
+        ]
+      };
+    };
+
+    const getGeminiKey = function () { try { return String(localStorage.getItem(GEMINI_KEY) || '').trim(); } catch (_) { return ''; } };
+    const setGeminiKey = function (v) { try { localStorage.setItem(GEMINI_KEY, String(v || '').trim()); } catch (_) {} };
 
     const loadDriveConfig = function () {
       try {
         const d = JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null');
-        if (d) {
-          state.drive.url = String(d.url || '').trim();
-          state.drive.folderId = String(d.folderId || '').trim();
-          state.drive.folderName = String(d.folderName || 'Kami1Mai_Backup').trim() || 'Kami1Mai_Backup';
-          state.drive.fileName = String(d.fileName || 'kami1mai_backup.json').trim() || 'kami1mai_backup.json';
-          state.drive.autoSync = Boolean(d.autoSync);
-          state.drive.lastSync = String(d.lastSync || '');
-          state.drive.savedTarget = String(d.savedTarget || '');
-          state.drive.status = state.drive.url ? (state.drive.lastSync ? 'synced' : 'idle') : 'unset';
-        }
+        if (!d) return;
+        state.drive.url = String(d.url || '').trim();
+        state.drive.folderId = String(d.folderId || '').trim();
+        state.drive.folderName = String(d.folderName || 'Kami1Mai_Backup').trim() || 'Kami1Mai_Backup';
+        state.drive.fileName = String(d.fileName || 'kami1mai_backup.json').trim() || 'kami1mai_backup.json';
+        state.drive.autoSync = Boolean(d.autoSync);
+        state.drive.lastSync = String(d.lastSync || '');
+        state.drive.savedTarget = String(d.savedTarget || '');
+        state.drive.status = state.drive.url ? (state.drive.lastSync ? 'synced' : 'idle') : 'unset';
       } catch (_) {}
     };
 
     const saveDriveConfig = function () {
       try {
         localStorage.setItem(DRIVE_KEY, JSON.stringify({
-          url: state.drive.url,
-          folderId: state.drive.folderId,
-          folderName: state.drive.folderName,
-          fileName: state.drive.fileName,
-          autoSync: state.drive.autoSync,
-          lastSync: state.drive.lastSync,
-          savedTarget: state.drive.savedTarget
+          url: state.drive.url, folderId: state.drive.folderId, folderName: state.drive.folderName,
+          fileName: state.drive.fileName, autoSync: state.drive.autoSync,
+          lastSync: state.drive.lastSync, savedTarget: state.drive.savedTarget
         }));
       } catch (_) {}
     };
 
-    const driveTargetLabel = function () {
-      const f = state.drive.folderId ? ('フォルダID: ' + state.drive.folderId.slice(0, 12) + (state.drive.folderId.length > 12 ? '...' : '')) : state.drive.folderName;
-      return f + ' / ' + state.drive.fileName;
-    };
-
-    const driveStatusMeta = function () {
+    const driveMeta = function () {
       const dr = state.drive;
-      if (!dr.url) return { label: '未設定', badge: 'bg-slate-100 text-slate-500 border-slate-200', dot: '' };
-      if (dr.status === 'syncing') return { label: '同期中...', badge: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500 animate-pulse' };
-      if (dr.status === 'error') return { label: 'エラー', badge: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' };
-      if (dr.status === 'synced' && dr.lastSync) return { label: '同期済み（' + dr.lastSync + '）', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' };
-      return { label: '設定済み', badge: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-400' };
+      if (!dr.url) return { label: '未設定', cls: 'bg-slate-100 text-slate-500 border-slate-200', dot: '' };
+      if (dr.status === 'syncing') return { label: '同期中...', cls: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500 animate-pulse' };
+      if (dr.status === 'error') return { label: 'エラー', cls: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' };
+      if (dr.status === 'synced' && dr.lastSync) return { label: '同期済み（' + dr.lastSync + '）', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' };
+      return { label: '設定済み', cls: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-400' };
     };
 
     const updateDriveUI = function () {
-      const m = driveStatusMeta();
-      const dotEl = document.getElementById('hdr-drive-dot');
-      if (dotEl) dotEl.className = m.dot ? ('absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-white ' + m.dot) : 'hidden';
-      const badgeEl = document.getElementById('dr-status-badge');
-      if (badgeEl) {
-        badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ' + m.badge;
-        badgeEl.textContent = m.label;
+      const m = driveMeta();
+      const dot = document.getElementById('hdr-drive-dot');
+      if (dot) dot.className = m.dot ? ('absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-white ' + m.dot) : 'hidden';
+      const badge = document.getElementById('dr-badge');
+      if (badge) {
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ' + m.cls;
+        badge.textContent = m.label;
       }
-      const infoEl = document.getElementById('dr-sync-info');
-      if (infoEl) {
-        const dest = state.drive.savedTarget || driveTargetLabel();
-        infoEl.textContent = (state.drive.lastSync ? ('最終同期: ' + state.drive.lastSync + ' / ') : '') + '保存先: ' + dest;
-      }
-      const errEl = document.getElementById('dr-error-msg');
-      if (errEl) {
-        if (state.drive.status === 'error' && state.drive.error) {
-          errEl.textContent = state.drive.error;
-          errEl.classList.remove('hidden');
-        } else {
-          errEl.classList.add('hidden');
-        }
+      const err = document.getElementById('dr-err');
+      if (err) {
+        if (state.drive.status === 'error' && state.drive.error) { err.textContent = state.drive.error; err.classList.remove('hidden'); }
+        else err.classList.add('hidden');
       }
     };
 
-    const scheduleDriveSync = function () {
-      if (!state.drive.autoSync || !state.drive.url) return;
-      clearTimeout(state.drive.timer);
-      state.drive.timer = setTimeout(function () { saveToDrive({ silent: true }); }, 2000);
-    };
-
-    const saveToDrive = async function (opts) {
-      const silent = Boolean(opts && opts.silent);
+    const saveToDrive = async function (silent) {
       const url = state.drive.url.trim();
       if (!url) { if (!silent) toast('GASウェブアプリURLを設定してください', 'error'); return; }
       clearTimeout(state.drive.timer);
-      state.drive.status = 'syncing';
-      state.drive.error = '';
-      updateDriveUI();
-      const payload = {
-        folderId: state.drive.folderId,
-        folderName: state.drive.folderName || 'Kami1Mai_Backup',
-        fileName: state.drive.fileName || 'kami1mai_backup.json',
-        data: {
-          sheets: state.tasks,
-          activeSheetId: state.activeTaskId,
-          templates: state.templates,
-          savedAt: new Date().toISOString()
-        }
-      };
+      state.drive.status = 'syncing'; state.drive.error = ''; updateDriveUI();
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            folderId: state.drive.folderId,
+            folderName: state.drive.folderName || 'Kami1Mai_Backup',
+            fileName: state.drive.fileName || 'kami1mai_backup.json',
+            data: { sheets: state.tasks, activeSheetId: state.activeTaskId, templates: state.templates, savedAt: new Date().toISOString() }
+          })
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        let result = null;
-        try { result = await res.json(); } catch (_) {}
-        if (result && result.ok === false) throw new Error(result.error || '保存に失敗しました');
+        let j = null; try { j = await res.json(); } catch (_) {}
+        if (j && j.ok === false) throw new Error(j.error || '保存エラー');
         state.drive.status = 'synced';
-        state.drive.lastSync = fmtTimeHM();
-        if (result && result.folderName && result.fileName) {
-          state.drive.savedTarget = result.folderName + ' / ' + result.fileName;
-        } else {
-          state.drive.savedTarget = driveTargetLabel();
-        }
-        saveDriveConfig();
-        updateDriveUI();
+        state.drive.lastSync = fmtHM();
+        state.drive.savedTarget = (j && j.folderName ? j.folderName : (state.drive.folderId || state.drive.folderName)) + ' / ' + (j && j.fileName ? j.fileName : state.drive.fileName);
+        saveDriveConfig(); updateDriveUI();
         if (!silent) toast('Googleドライブに保存しました');
-      } catch (err) {
-        state.drive.status = 'error';
-        state.drive.error = '保存失敗: ' + (err && err.message ? err.message : '通信エラー');
+      } catch (e) {
+        state.drive.status = 'error'; state.drive.error = '保存失敗: ' + (e && e.message ? e.message : '通信エラー');
         updateDriveUI();
-        if (!silent) toast('Googleドライブへの保存に失敗しました', 'error');
+        if (!silent) toast('Googleドライブ保存に失敗しました', 'error');
       }
     };
 
     const loadFromDrive = async function () {
       const url = state.drive.url.trim();
       if (!url) { toast('GASウェブアプリURLを設定してください', 'error'); return; }
-      state.drive.status = 'syncing';
-      state.drive.error = '';
-      updateDriveUI();
+      state.drive.status = 'syncing'; state.drive.error = ''; updateDriveUI();
       try {
-        const qs = new URLSearchParams({
-          folderId: state.drive.folderId || '',
-          folderName: state.drive.folderName || 'Kami1Mai_Backup',
-          fileName: state.drive.fileName || 'kami1mai_backup.json',
-          t: String(Date.now())
-        });
-        const sep = url.indexOf('?') >= 0 ? '&' : '?';
-        const res = await fetch(url + sep + qs.toString());
+        const qs = new URLSearchParams({ folderId: state.drive.folderId || '', folderName: state.drive.folderName || 'Kami1Mai_Backup', fileName: state.drive.fileName || 'kami1mai_backup.json', t: String(Date.now()) });
+        const res = await fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + qs.toString());
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const result = await res.json();
-        if (result.ok === false) throw new Error(result.error || '読み込みに失敗しました');
-        if (result.found === false || !result.data) {
-          state.drive.status = state.drive.lastSync ? 'synced' : 'idle';
-          updateDriveUI();
-          toast('指定フォルダにバックアップファイルが見つかりません', 'error');
-          return;
+        const j = await res.json();
+        if (j.ok === false) throw new Error(j.error || '読込エラー');
+        if (j.found === false || !j.data) {
+          state.drive.status = state.drive.lastSync ? 'synced' : 'idle'; updateDriveUI();
+          toast('指定先にバックアップファイルが見つかりません', 'error'); return;
         }
-        const raw = result.data;
+        const raw = j.data;
         const list = Array.isArray(raw.sheets) ? raw.sheets : (Array.isArray(raw.tasks) ? raw.tasks : null);
-        if (!list) throw new Error('バックアップデータの形式が不正です');
+        if (!list) throw new Error('データ形式が不正です');
         const tpls = Array.isArray(raw.templates) ? raw.templates : [];
-        const savedLabel = raw.savedAt ? new Date(raw.savedAt).toLocaleString('ja-JP') : '不明';
-        const destName = (result.folderName || state.drive.folderName) + ' / ' + (result.fileName || state.drive.fileName);
-
-        state.drive.status = state.drive.lastSync ? 'synced' : 'idle';
-        updateDriveUI();
-
-        const ok = await confirmBox(
-          'Googleドライブから復元',
-          '「' + destName + '」（保存日時：' + savedLabel + '／' + list.length + 'シート・' + tpls.length + 'テンプレ）を復元します。現在の端末データは上書きされます。よろしいですか？',
-          '復元する'
-        );
-        if (!ok) { openBackupModal(); return; }
-
-        state.tasks = list;
-        state.templates = tpls;
-        state.activeTaskId = raw.activeSheetId || raw.activeTaskId || (list[0] ? list[0].id : null);
-        state.drive.status = 'synced';
-        state.drive.lastSync = fmtTimeHM();
-        state.drive.savedTarget = destName;
-        saveDriveConfig();
-        save({ skipSync: true });
-        render();
-        updateDriveUI();
+        state.drive.status = state.drive.lastSync ? 'synced' : 'idle'; updateDriveUI();
+        const ok = await confirmBox('Googleドライブから復元', '「' + (j.folderName || state.drive.folderName) + ' / ' + (j.fileName || state.drive.fileName) + '」（' + list.length + 'シート・' + tpls.length + 'テンプレ）を復元します。現在データは上書きされます。', '復元する');
+        if (!ok) return;
+        state.tasks = list; state.templates = tpls; state.activeTaskId = raw.activeSheetId || (list[0] ? list[0].id : null);
+        state.drive.status = 'synced'; state.drive.lastSync = fmtHM();
+        saveDriveConfig(); save(true); closeModal(); render(); updateDriveUI();
         toast('Googleドライブから復元しました');
-      } catch (err) {
-        state.drive.status = 'error';
-        state.drive.error = '復元失敗: ' + (err && err.message ? err.message : '通信エラー');
-        updateDriveUI();
-        toast('Googleドライブからの復元に失敗しました', 'error');
+      } catch (e) {
+        state.drive.status = 'error'; state.drive.error = '復元失敗: ' + (e && e.message ? e.message : '通信エラー');
+        updateDriveUI(); toast('ドライブからの復元に失敗しました', 'error');
       }
     };
 
-    const save = function (opts) {
+    const save = function (skipSync) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          tasks: state.tasks, templates: state.templates, activeTaskId: state.activeTaskId
-        }));
-      } catch (_) { toast('端末への保存に失敗しました', 'error'); }
-      if (!(opts && opts.skipSync)) scheduleDriveSync();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks: state.tasks, templates: state.templates, activeTaskId: state.activeTaskId }));
+      } catch (_) {}
+      if (!skipSync && state.drive.autoSync && state.drive.url) {
+        clearTimeout(state.drive.timer);
+        state.drive.timer = setTimeout(function () { saveToDrive(true); }, 2000);
+      }
     };
 
     const load = function () {
       try {
         const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if (d && Array.isArray(d.tasks) && d.tasks.length) {
-          state.tasks = d.tasks;
-          state.templates = Array.isArray(d.templates) ? d.templates : [];
-          state.activeTaskId = d.activeTaskId || d.tasks[0].id;
-          return;
+          state.tasks = d.tasks; state.templates = Array.isArray(d.templates) ? d.templates : [];
+          state.activeTaskId = d.activeTaskId || d.tasks[0].id; return;
         }
       } catch (_) {}
       const s = sampleTask();
-      state.tasks = [s];
-      state.templates = [];
-      state.activeTaskId = s.id;
-      save({ skipSync: true });
+      state.tasks = [s]; state.templates = []; state.activeTaskId = s.id;
+      save(true);
     };
 
     const getActiveTask = function () {
@@ -346,94 +556,90 @@
     };
 
     // ==========================================
-    // 1. 紙1枚シート 描画
+    // 1. 紙1枚シートビュー
     // ==========================================
     const renderSheet = function () {
       const sec = document.getElementById('view-sheet');
       const task = getActiveTask();
       const idx = state.tasks.findIndex(function (t) { return task && t.id === task.id; });
 
-      const tabsHtml = state.tasks.map(function (t, i) {
+      const tabs = state.tasks.map(function (t, i) {
         const on = task && t.id === task.id;
         const done = t.subtasks.filter(function (s) { return s.completed; }).length;
-        return '<button type="button" data-select-task="' + t.id + '" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition border whitespace-nowrap ' +
-          (on ? 'bg-navy text-white border-navy shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50') + '">' +
+        return '<button type="button" data-sel-task="' + t.id + '" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border whitespace-nowrap ' +
+          (on ? 'bg-navy text-white border-navy shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50') + '">' +
           '<span class="opacity-75">No.' + (i + 1) + '</span>' +
           '<span class="max-w-[140px] sm:max-w-[200px] truncate">' + esc(t.title || '無題のタスク') + '</span>' +
           '<span class="text-[10px] px-1.5 py-0.5 rounded-full ' + (on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500') + '">' + done + '/' + t.subtasks.length + '</span>' +
         '</button>';
       }).join('');
 
-      let bodyHtml = '';
+      let body = '';
       if (!task) {
-        bodyHtml =
-          '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">' +
-            '<p class="text-slate-600 font-medium">シートがまだありません</p>' +
-            '<button id="btn-empty-new" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-navy text-white text-sm font-semibold">' + ic('plus') + '<span>新しいシートを作成</span></button>' +
-          '</div>';
+        body = '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">' +
+          '<p class="text-slate-600 font-medium text-sm">シートがまだありません</p>' +
+          '<button id="btn-new-sheet-empty" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-navy text-white text-sm font-semibold">' + ic('plus') + '<span>新しいシートを作成</span></button>' +
+        '</div>';
       } else {
         const total = task.subtasks.length;
         const done = task.subtasks.filter(function (s) { return s.completed; }).length;
         const pct = total ? Math.round((done / total) * 100) : 0;
 
-        const subHtml = total === 0
-          ? '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2"><p class="text-sm text-slate-500">手順がまだありません。「AI自動分解」または下のボタンから追加してください。</p></div>'
+        const subCards = total === 0
+          ? '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-7 text-center text-xs sm:text-sm text-slate-500">手順がまだありません。「AI自動分解」または下のボタンから追加してください。</div>'
           : task.subtasks.map(function (st, i) {
               const sm = ST_MAP[st.status] || ST_MAP.self;
               const bar = st.completed ? 'border-l-emerald-500' : sm.border;
               const over = isOverdue(st.dueDate, st.completed);
-              const btns = STATUSES.map(function (s) {
-                const on = st.status === s.id;
-                return '<button type="button" data-st-status="' + st.id + '" data-val="' + s.id + '" class="h-9 rounded-lg border text-xs font-bold transition whitespace-nowrap ' +
-                  (on ? s.active : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50') + '">' + s.label + '</button>';
-              }).join('');
               return '<div class="w-full bg-white rounded-xl border border-slate-200 border-l-4 ' + bar + ' shadow-xs p-3 sm:p-3.5 space-y-3 ' + (st.completed ? 'bg-slate-50/80 opacity-80' : '') + '">' +
                 '<div class="flex items-center justify-between gap-2">' +
                   '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold tabular-nums">No.' + (i + 1) + '</span>' +
                   '<div class="flex items-center gap-0.5">' +
-                    '<button type="button" data-st-ai="' + st.id + '" title="この手順をAIで再分解" class="p-1.5 rounded-lg text-navy hover:bg-blue-50">' + ic('spark', 'w-4 h-4') + '</button>' +
-                    '<button type="button" data-st-up="' + st.id + '" ' + (i === 0 ? 'disabled' : '') + ' title="上へ" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">' + ic('up', 'w-4 h-4') + '</button>' +
-                    '<button type="button" data-st-down="' + st.id + '" ' + (i === total - 1 ? 'disabled' : '') + ' title="下へ" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">' + ic('down', 'w-4 h-4') + '</button>' +
-                    '<button type="button" data-st-del="' + st.id + '" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash', 'w-4 h-4') + '</button>' +
+                    '<button type="button" data-st-ai="' + st.id + '" title="AIで再分解" class="p-1.5 rounded-lg text-navy hover:bg-blue-50">' + ic('spark') + '</button>' +
+                    '<button type="button" data-st-up="' + st.id + '" ' + (i === 0 ? 'disabled' : '') + ' title="上へ" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">' + ic('up') + '</button>' +
+                    '<button type="button" data-st-dn="' + st.id + '" ' + (i === total - 1 ? 'disabled' : '') + ' title="下へ" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30">' + ic('down') + '</button>' +
+                    '<button type="button" data-st-del="' + st.id + '" title="削除" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash') + '</button>' +
                   '</div>' +
                 '</div>' +
                 '<div class="flex items-start gap-2.5">' +
-                  '<button type="button" data-st-toggle="' + st.id + '" aria-label="完了切替" class="mt-0.5 w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center shrink-0 transition ' +
+                  '<button type="button" data-st-chk="' + st.id + '" aria-label="完了切替" class="mt-0.5 w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center shrink-0 ' +
                     (st.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-slate-300 hover:border-navy') + '">' +
                     (st.completed ? ic('check', 'w-3.5 h-3.5', 3) : '') +
                   '</button>' +
-                  '<textarea rows="1" data-st-title="' + st.id + '" placeholder="具体的な手順を入力..." class="auto-ta flex-1 min-w-0 bg-transparent text-sm sm:text-base font-medium leading-snug focus:outline-none focus:bg-slate-50 rounded-md px-1 -mx-1 py-0.5 ' + (st.completed ? 'line-through text-slate-400' : 'text-slate-900') + '">' + esc(st.title) + '</textarea>' +
+                  '<textarea rows="1" data-st-ttl="' + st.id + '" placeholder="具体的な手順を入力..." class="auto-ta flex-1 min-w-0 bg-transparent text-sm sm:text-base font-medium leading-snug focus:outline-none focus:bg-slate-50 rounded-md px-1 -mx-1 py-0.5 ' + (st.completed ? 'line-through text-slate-400' : 'text-slate-900') + '">' + esc(st.title) + '</textarea>' +
                 '</div>' +
-                '<div class="grid grid-cols-4 gap-1.5">' + btns + '</div>' +
+                '<div class="grid grid-cols-4 gap-1.5">' +
+                  STATUSES.map(function (s) {
+                    return '<button type="button" data-st-stat="' + st.id + '" data-val="' + s.id + '" class="h-9 rounded-lg border text-xs font-bold whitespace-nowrap ' +
+                      (st.status === s.id ? s.active : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50') + '">' + s.label + '</button>';
+                  }).join('') +
+                '</div>' +
                 '<div class="grid grid-cols-2 gap-2">' +
-                  dateBox({ label: '着手日', val: st.startDate, attrs: 'data-st-date="' + st.id + '" data-field="startDate"' }) +
-                  dateBox({ label: '締切日', val: st.dueDate, overdue: over, attrs: 'data-st-date="' + st.id + '" data-field="dueDate"' }) +
+                  dateBox({ label: '着手日', val: st.startDate, attrs: 'data-st-dt="' + st.id + '" data-f="startDate"' }) +
+                  dateBox({ label: '締切日', val: st.dueDate, overdue: over, attrs: 'data-st-dt="' + st.id + '" data-f="dueDate"' }) +
                 '</div>' +
               '</div>';
             }).join('');
 
-        bodyHtml =
-          '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+        body =
+          '<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">' +
             '<div class="px-3.5 sm:px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">' +
               '<span class="text-xs font-bold text-navy whitespace-nowrap">No.' + (idx + 1) + ' 親タスク</span>' +
               '<div class="flex items-center gap-1 sm:gap-1.5">' +
                 '<button id="btn-save-tpl" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] sm:text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap">' + ic('tpl', 'w-3.5 h-3.5') + '<span>テンプレ保存</span></button>' +
-                '<button id="btn-export-sheet" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] sm:text-xs font-semibold text-navy hover:bg-blue-50 whitespace-nowrap">' + ic('download', 'w-3.5 h-3.5') + '<span>書き出し</span></button>' +
-                '<button id="btn-del-task" type="button" title="シートを削除" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash', 'w-4 h-4') + '</button>' +
+                '<button id="btn-export" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] sm:text-xs font-semibold text-navy hover:bg-blue-50 whitespace-nowrap">' + ic('download', 'w-3.5 h-3.5') + '<span>書き出し</span></button>' +
+                '<button id="btn-del-sheet" type="button" title="シートを削除" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash') + '</button>' +
               '</div>' +
             '</div>' +
             '<div class="p-3.5 sm:p-4 space-y-3.5">' +
               '<textarea id="parent-title" rows="1" placeholder="親タスク名を入力..." class="auto-ta w-full text-base sm:text-lg font-bold text-slate-900 bg-transparent focus:outline-none focus:bg-slate-50 rounded-lg px-1 -mx-1 py-0.5">' + esc(task.title) + '</textarea>' +
               '<div class="grid grid-cols-2 gap-2.5">' +
-                dateBox({ id: 'parent-start', label: '着手日', val: task.startDate, h: 'h-11' }) +
-                dateBox({ id: 'parent-due', label: '締切日', val: task.dueDate, h: 'h-11', overdue: isOverdue(task.dueDate, total > 0 && done === total) }) +
+                dateBox({ id: 'parent-start', label: '着手日', val: task.startDate }) +
+                dateBox({ id: 'parent-due', label: '締切日', val: task.dueDate, overdue: isOverdue(task.dueDate, total > 0 && done === total) }) +
               '</div>' +
-              '<div class="space-y-1.5 pt-1">' +
-                '<div class="flex items-center justify-between text-xs">' +
-                  '<span class="text-slate-500 font-medium">進捗状況（完了 ' + done + ' / 全 ' + total + ' 手順）</span>' +
-                  '<span class="font-bold text-navy tabular-nums">' + pct + '%</span>' +
-                '</div>' +
-                '<div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-navy rounded-full transition-all duration-300" style="width:' + pct + '%"></div></div>' +
+              '<div class="space-y-1.5 pt-0.5">' +
+                '<div class="flex items-center justify-between text-xs"><span class="text-slate-500 font-medium">進捗状況（完了 ' + done + ' / 全 ' + total + ' 手順）</span><span class="font-bold text-navy tabular-nums">' + pct + '%</span></div>' +
+                '<div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-navy rounded-full transition-all" style="width:' + pct + '%"></div></div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -443,83 +649,74 @@
                 '<h2 class="text-sm sm:text-base font-bold text-slate-900 whitespace-nowrap">サブタスク</h2>' +
                 '<span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[11px] font-bold tabular-nums whitespace-nowrap">全' + total + '手順</span>' +
               '</div>' +
-              '<button id="btn-ai-task" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold shadow-xs hover:bg-navy-light whitespace-nowrap shrink-0">' + ic('spark', 'w-3.5 h-3.5') + '<span>AI自動分解</span></button>' +
+              '<button id="btn-ai-all" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light whitespace-nowrap shrink-0">' + ic('spark', 'w-3.5 h-3.5') + '<span>AI自動分解</span></button>' +
             '</div>' +
-            '<div id="subtask-list" class="space-y-2.5">' + subHtml + '</div>' +
-            '<button id="btn-add-sub" type="button" class="w-full py-3 rounded-xl border-2 border-dashed border-slate-300 bg-white/70 text-slate-600 hover:border-navy hover:text-navy text-sm font-semibold flex items-center justify-center gap-1.5 transition">' + ic('plus', 'w-4 h-4') + '<span>サブタスクを追加</span></button>' +
+            '<div id="subtask-list" class="space-y-2.5">' + subCards + '</div>' +
+            '<button id="btn-add-sub" type="button" class="w-full py-3 rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-600 hover:border-navy hover:text-navy text-sm font-semibold flex items-center justify-center gap-1.5">' + ic('plus') + '<span>サブタスクを追加</span></button>' +
           '</div>';
       }
 
       sec.innerHTML =
         '<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">' +
-          tabsHtml +
-          '<button id="btn-new-sheet" type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white/80 text-slate-700 hover:border-navy hover:text-navy text-xs sm:text-sm font-semibold whitespace-nowrap">' + ic('plus', 'w-4 h-4') + '<span>新しいシート</span></button>' +
-        '</div>' + bodyHtml;
+          tabs +
+          '<button id="btn-new-sheet" type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white text-slate-700 hover:border-navy hover:text-navy text-xs sm:text-sm font-semibold whitespace-nowrap">' + ic('plus') + '<span>新しいシート</span></button>' +
+        '</div>' + body;
 
       sec.querySelectorAll('textarea.auto-ta').forEach(autoResize);
-      bindSheetEvents(sec, task);
-    };
-
-    const bindSheetEvents = function (sec, task) {
-      sec.querySelectorAll('[data-select-task]').forEach(function (b) {
-        b.onclick = function () { state.activeTaskId = b.dataset.selectTask; save({ skipSync: true }); render(); };
+      sec.querySelectorAll('[data-sel-task]').forEach(function (b) {
+        b.onclick = function () { state.activeTaskId = b.dataset.selTask; save(true); render(); };
       });
-      const newBtn = sec.querySelector('#btn-new-sheet') || sec.querySelector('#btn-empty-new');
+      const newBtn = sec.querySelector('#btn-new-sheet') || sec.querySelector('#btn-new-sheet-empty');
       if (newBtn) newBtn.onclick = openNewSheetModal;
       if (!task) return;
 
-      const pTitle = sec.querySelector('#parent-title');
-      if (pTitle) pTitle.oninput = function () { autoResize(pTitle); task.title = pTitle.value; save(); };
-
+      const pt = sec.querySelector('#parent-title');
+      pt.oninput = function () { autoResize(pt); task.title = pt.value; save(); };
       ['parent-start', 'parent-due'].forEach(function (id) {
         const el = sec.querySelector('#' + id);
-        if (!el) return;
-        const field = id === 'parent-start' ? 'startDate' : 'dueDate';
         el.onclick = function () { try { if (el.showPicker) el.showPicker(); } catch (_) {} };
-        el.onchange = function () { task[field] = el.value; save(); renderSheet(); };
+        el.onchange = function () { task[id === 'parent-start' ? 'startDate' : 'dueDate'] = el.value; save(); renderSheet(); };
       });
-
       sec.querySelector('#btn-save-tpl').onclick = function () { openSaveTemplateModal(task); };
-      sec.querySelector('#btn-export-sheet').onclick = function () { openExportModal(task); };
-      sec.querySelector('#btn-del-task').onclick = async function () {
+      sec.querySelector('#btn-export').onclick = function () { openExportModal(task); };
+      sec.querySelector('#btn-del-sheet').onclick = async function () {
         if (await confirmBox('シートを削除', '「' + (task.title || '無題のタスク') + '」を削除しますか？', '削除する')) {
           state.tasks = state.tasks.filter(function (t) { return t.id !== task.id; });
           state.activeTaskId = state.tasks[0] ? state.tasks[0].id : null;
           save(); render(); toast('シートを削除しました');
         }
       };
-      sec.querySelector('#btn-ai-task').onclick = function () { openAiModal('task', task.id, null); };
+      sec.querySelector('#btn-ai-all').onclick = function () { openAiModal('task', task.id, null); };
       sec.querySelector('#btn-add-sub').onclick = function () {
         task.subtasks.push({ id: uid(), title: '', status: 'self', startDate: task.startDate || todayStr(), dueDate: task.dueDate || '', completed: false });
         save(); renderSheet();
-        const list = sec.querySelectorAll('[data-st-title]');
-        if (list.length) list[list.length - 1].focus();
+        const tas = sec.querySelectorAll('[data-st-ttl]');
+        if (tas.length) tas[tas.length - 1].focus();
       };
-
-      sec.querySelectorAll('[data-st-toggle]').forEach(function (b) {
+      sec.querySelectorAll('[data-st-chk]').forEach(function (b) {
         b.onclick = function () {
-          const st = task.subtasks.find(function (s) { return s.id === b.dataset.stToggle; });
+          const st = task.subtasks.find(function (s) { return s.id === b.dataset.stChk; });
           if (st) { st.completed = !st.completed; save(); render(); }
         };
       });
-      sec.querySelectorAll('[data-st-title]').forEach(function (ta) {
+      sec.querySelectorAll('[data-st-ttl]').forEach(function (ta) {
         ta.oninput = function () {
           autoResize(ta);
-          const st = task.subtasks.find(function (s) { return s.id === ta.dataset.stTitle; });
+          const st = task.subtasks.find(function (s) { return s.id === ta.dataset.stTtl; });
           if (st) { st.title = ta.value; save(); }
         };
       });
-      sec.querySelectorAll('[data-st-status]').forEach(function (b) {
+      sec.querySelectorAll('[data-st-stat]').forEach(function (b) {
         b.onclick = function () {
-          const st = task.subtasks.find(function (s) { return s.id === b.dataset.stStatus; });
+          const st = task.subtasks.find(function (s) { return s.id === b.dataset.stStat; });
           if (st) { st.status = b.dataset.val; save(); render(); }
         };
       });
-      sec.querySelectorAll('[data-st-date]').forEach(function (inp) {
+      sec.querySelectorAll('[data-st-dt]').forEach(function (inp) {
         inp.onclick = function () { try { if (inp.showPicker) inp.showPicker(); } catch (_) {} };
         inp.onchange = function () {
-          const st = task.subtasks.find(function (s) { return s.id === inp.dataset.stDate; });
-          if (st) { st[inp.dataset.field] = inp.value; save(); renderSheet(); }
+          const st = task.subtasks.find(function (s) { return s.id === inp.dataset.stDt; });
+          if (st) { st[inp.dataset.f] = inp.value; save(); renderSheet(); }
         };
       });
       sec.querySelectorAll('[data-st-up]').forEach(function (b) {
@@ -528,9 +725,9 @@
           if (i > 0) { const tmp = task.subtasks[i - 1]; task.subtasks[i - 1] = task.subtasks[i]; task.subtasks[i] = tmp; save(); renderSheet(); }
         };
       });
-      sec.querySelectorAll('[data-st-down]').forEach(function (b) {
+      sec.querySelectorAll('[data-st-dn]').forEach(function (b) {
         b.onclick = function () {
-          const i = task.subtasks.findIndex(function (s) { return s.id === b.dataset.stDown; });
+          const i = task.subtasks.findIndex(function (s) { return s.id === b.dataset.stDn; });
           if (i >= 0 && i < task.subtasks.length - 1) { const tmp = task.subtasks[i + 1]; task.subtasks[i + 1] = task.subtasks[i]; task.subtasks[i] = tmp; save(); renderSheet(); }
         };
       });
@@ -546,97 +743,75 @@
     };
 
     // ==========================================
-    // 2. 集中モード 描画
+    // 2. 集中モードビュー
     // ==========================================
     const renderFocus = function () {
       const sec = document.getElementById('view-focus');
-      const scopeTasks = state.focusScope === 'all' ? state.tasks : (getActiveTask() ? [getActiveTask()] : []);
+      const list = state.focusScope === 'all' ? state.tasks : (getActiveTask() ? [getActiveTask()] : []);
       const queue = [];
-      scopeTasks.forEach(function (t) {
-        t.subtasks.forEach(function (st, idx) {
-          if (!st.completed && st.status === 'self') queue.push({ task: t, st: st, stepNo: idx + 1 });
-        });
+      list.forEach(function (t) {
+        t.subtasks.forEach(function (st, i) { if (!st.completed && st.status === 'self') queue.push({ task: t, st: st, no: i + 1 }); });
       });
       const cur = queue[0] || null;
-      const seg = function (val, label) {
-        const on = state.focusScope === val;
-        return '<button type="button" data-focus-scope="' + val + '" class="py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap ' +
-          (on ? 'bg-white text-navy shadow-xs' : 'text-slate-500 hover:text-slate-700') + '">' + label + '</button>';
+      const seg = function (val, lbl) {
+        return '<button type="button" data-fscope="' + val + '" class="py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap ' +
+          (state.focusScope === val ? 'bg-white text-navy shadow-xs' : 'text-slate-500') + '">' + lbl + '</button>';
       };
 
-      let cardHtml = '';
-      if (!cur) {
-        cardHtml =
-          '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">' +
+      const card = !cur
+        ? '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">' +
             '<div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">' + ic('check', 'w-6 h-6', 2.5) + '</div>' +
             '<h3 class="text-base font-bold text-slate-900">「自分」ボールの未完了手順はありません</h3>' +
-            '<p class="text-xs sm:text-sm text-slate-500">すべての自分の手順が完了しているか、相手待ち・予定になっています。</p>' +
-          '</div>';
-      } else {
-        const over = isOverdue(cur.st.dueDate, false);
-        cardHtml =
-          '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
-            '<div class="bg-navy text-white px-4 py-3 flex items-center justify-between gap-2">' +
-              '<span class="text-xs font-bold tracking-wider uppercase">NOW FOCUSING（残り ' + queue.length + ' 件）</span>' +
-              '<span class="px-2.5 py-0.5 rounded-full bg-white/15 text-blue-100 text-[11px] font-bold">自分のボール</span>' +
-            '</div>' +
-            '<div class="p-5 space-y-5">' +
-              '<div class="space-y-2">' +
-                '<div class="flex items-center gap-2 flex-wrap text-xs text-slate-500">' +
-                  '<span class="font-medium">' + esc(cur.task.title || '無題のタスク') + ' / 手順 No.' + cur.stepNo + '</span>' +
-                  (over ? '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-[11px]">期限超過</span>' : '') +
-                '</div>' +
-                '<h3 class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">' + esc(cur.st.title || '（手順名未入力）') + '</h3>' +
+            '<p class="text-xs sm:text-sm text-slate-500">すべて完了しているか、相手待ち・予定になっています。</p>' +
+          '</div>'
+        : (function () {
+            const over = isOverdue(cur.st.dueDate, false);
+            return '<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">' +
+              '<div class="bg-navy text-white px-4 py-3 flex items-center justify-between gap-2">' +
+                '<span class="text-xs font-bold tracking-wider uppercase">NOW FOCUSING（残り ' + queue.length + ' 件）</span>' +
+                '<span class="px-2.5 py-0.5 rounded-full bg-white/15 text-blue-100 text-[11px] font-bold">自分のボール</span>' +
               '</div>' +
-              '<div class="grid grid-cols-2 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50/80 py-3">' +
-                '<div class="text-center px-2">' +
-                  '<div class="text-[11px] font-medium text-slate-500 mb-0.5">着手日</div>' +
-                  '<div class="text-sm sm:text-base font-bold text-slate-900 tabular-nums">' + (fmtFull(cur.st.startDate) || '未設定') + '</div>' +
+              '<div class="p-5 space-y-5">' +
+                '<div class="space-y-2">' +
+                  '<div class="flex items-center gap-2 flex-wrap text-xs text-slate-500">' +
+                    '<span class="font-medium">' + esc(cur.task.title || '無題のタスク') + ' / 手順 No.' + cur.no + '</span>' +
+                    (over ? '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-[11px]">期限超過</span>' : '') +
+                  '</div>' +
+                  '<h3 class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">' + esc(cur.st.title || '（手順名未入力）') + '</h3>' +
                 '</div>' +
-                '<div class="text-center px-2">' +
-                  '<div class="text-[11px] font-medium text-slate-500 mb-0.5">締切日</div>' +
-                  '<div class="text-sm sm:text-base font-bold tabular-nums ' + (over ? 'text-red-600' : 'text-slate-900') + '">' + (fmtFull(cur.st.dueDate) || '未設定') + '</div>' +
+                '<div class="grid grid-cols-2 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 py-3">' +
+                  '<div class="text-center px-2"><div class="text-[11px] font-medium text-slate-500 mb-0.5">着手日</div><div class="text-sm sm:text-base font-bold text-slate-900 tabular-nums">' + (fmtFull(cur.st.startDate) || '未設定') + '</div></div>' +
+                  '<div class="text-center px-2"><div class="text-[11px] font-medium text-slate-500 mb-0.5">締切日</div><div class="text-sm sm:text-base font-bold tabular-nums ' + (over ? 'text-red-600' : 'text-slate-900') + '">' + (fmtFull(cur.st.dueDate) || '未設定') + '</div></div>' +
+                '</div>' +
+                '<div class="space-y-2.5">' +
+                  '<button id="btn-f-done" type="button" class="w-full py-3.5 rounded-xl bg-navy text-white text-sm sm:text-base font-bold hover:bg-navy-light flex items-center justify-center gap-2">' + ic('check', 'w-5 h-5', 2.5) + '<span>完了して次へ</span></button>' +
+                  '<button id="btn-f-other" type="button" class="w-full py-3 rounded-xl border border-orange-300 bg-orange-50 text-orange-700 text-sm font-bold hover:bg-orange-100">「相手」待ちに変更</button>' +
                 '</div>' +
               '</div>' +
-              '<div class="space-y-2.5">' +
-                '<button id="btn-focus-done" type="button" class="w-full py-3.5 rounded-xl bg-navy text-white text-sm sm:text-base font-bold hover:bg-navy-light flex items-center justify-center gap-2 shadow-xs">' + ic('check', 'w-5 h-5', 2.5) + '<span>完了して次へ</span></button>' +
-                '<button id="btn-focus-other" type="button" class="w-full py-3 rounded-xl border border-orange-300 bg-orange-50 text-orange-700 text-sm font-bold hover:bg-orange-100">「相手」待ちに変更</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-      }
+            '</div>';
+          })();
 
       sec.innerHTML =
         '<div class="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-navy p-4 shadow-xs space-y-3">' +
           '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-navy text-white text-[11px] font-bold whitespace-nowrap">鬼五則・五【集中】</span>' +
           '<p class="text-sm sm:text-base font-bold text-slate-900 leading-snug">今やる手順にだけ目を向けろ！</p>' +
           '<div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">' + seg('current', '選択中のシートのみ') + seg('all', '全シート横断') + '</div>' +
-        '</div>' + cardHtml;
+        '</div>' + card;
 
-      sec.querySelectorAll('[data-focus-scope]').forEach(function (b) {
-        b.onclick = function () { state.focusScope = b.dataset.focusScope; renderFocus(); };
-      });
+      sec.querySelectorAll('[data-fscope]').forEach(function (b) { b.onclick = function () { state.focusScope = b.dataset.fscope; renderFocus(); }; });
       if (cur) {
-        sec.querySelector('#btn-focus-done').onclick = function () {
-          cur.st.completed = true; save(); render(); toast('手順を完了しました');
-        };
-        sec.querySelector('#btn-focus-other').onclick = function () {
-          cur.st.status = 'other'; save(); render(); toast('「相手」待ちへ変更しました');
-        };
+        sec.querySelector('#btn-f-done').onclick = function () { cur.st.completed = true; save(); render(); toast('手順を完了しました'); };
+        sec.querySelector('#btn-f-other').onclick = function () { cur.st.status = 'other'; save(); render(); toast('「相手」待ちに変更しました'); };
       }
     };
 
     // ==========================================
-    // 3. ボール一覧 描画
+    // 3. ボール一覧ビュー
     // ==========================================
     const renderBalls = function () {
       const sec = document.getElementById('view-balls');
       const all = [];
-      state.tasks.forEach(function (t) {
-        t.subtasks.forEach(function (st) {
-          if (!st.completed) all.push({ task: t, st: st });
-        });
-      });
+      state.tasks.forEach(function (t) { t.subtasks.forEach(function (st) { if (!st.completed) all.push({ task: t, st: st }); }); });
 
       const filters = [
         { id: 'all', label: 'すべて', cnt: all.length },
@@ -646,43 +821,11 @@
         { id: 'someday', label: 'いつか', cnt: all.filter(function (x) { return x.st.status === 'someday'; }).length },
         { id: 'overdue', label: '期限切れ', cnt: all.filter(function (x) { return isOverdue(x.st.dueDate, false); }).length }
       ];
-
-      const list = all.filter(function (x) {
+      const shown = all.filter(function (x) {
         if (state.ballFilter === 'all') return true;
         if (state.ballFilter === 'overdue') return isOverdue(x.st.dueDate, false);
         return x.st.status === state.ballFilter;
       });
-
-      const filterHtml = filters.map(function (f) {
-        const on = state.ballFilter === f.id;
-        return '<button type="button" data-ball-filter="' + f.id + '" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap ' +
-          (on ? 'bg-navy text-white border-navy' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">' +
-          '<span>' + f.label + '</span>' +
-          '<span class="px-1.5 py-0.2 rounded-full text-[10px] ' + (on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500') + '">' + f.cnt + '</span>' +
-        '</button>';
-      }).join('');
-
-      const listHtml = list.length === 0
-        ? '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">該当する未完了手順はありません</div>'
-        : list.map(function (x) {
-            const sm = ST_MAP[x.st.status] || ST_MAP.self;
-            const over = isOverdue(x.st.dueDate, false);
-            return '<div class="bg-white rounded-2xl border border-slate-200 border-l-4 ' + sm.border + ' p-3.5 shadow-xs space-y-2">' +
-              '<div class="flex items-center justify-between gap-2">' +
-                '<div class="flex items-center gap-2 min-w-0">' +
-                  '<button type="button" data-ball-done="' + x.task.id + ':' + x.st.id + '" aria-label="完了" class="w-5 h-5 rounded-md border-2 border-slate-300 hover:border-navy shrink-0"></button>' +
-                  '<span class="px-2 py-0.5 rounded-full border text-[11px] font-bold shrink-0 ' + sm.badge + '">' + sm.label + '</span>' +
-                  '<span class="text-xs text-slate-500 truncate">' + esc(x.task.title || '無題のタスク') + '</span>' +
-                '</div>' +
-                '<button type="button" data-jump-task="' + x.task.id + '" class="shrink-0 inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy text-[11px] font-bold whitespace-nowrap"><span>シートへ</span>' + ic('right', 'w-3 h-3') + '</button>' +
-              '</div>' +
-              '<p class="text-sm sm:text-base font-bold text-slate-900 pl-7 leading-snug">' + esc(x.st.title || '（手順名未入力）') + '</p>' +
-              '<div class="flex items-center gap-3 pl-7 text-xs tabular-nums">' +
-                '<span class="text-slate-500">着手: ' + fmtMD(x.st.startDate) + '</span>' +
-                '<span class="' + (over ? 'text-red-600 font-bold' : 'text-slate-500') + '">締切: ' + fmtMD(x.st.dueDate) + (over ? '（超過）' : '') + '</span>' +
-              '</div>' +
-            '</div>';
-          }).join('');
 
       sec.innerHTML =
         '<div class="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-navy p-4 shadow-xs space-y-1.5">' +
@@ -690,18 +833,45 @@
           '<p class="text-sm sm:text-base font-bold text-slate-900 leading-snug">実行者をハッキリさせろ！</p>' +
           '<p class="text-xs text-slate-500 leading-relaxed">全シートを横断して、誰がボールを持っているかを確認できます。</p>' +
         '</div>' +
-        '<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">' + filterHtml + '</div>' +
-        '<div class="space-y-2.5">' + listHtml + '</div>';
+        '<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">' +
+          filters.map(function (f) {
+            const on = state.ballFilter === f.id;
+            return '<button type="button" data-bf="' + f.id + '" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ' +
+              (on ? 'bg-navy text-white border-navy' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">' +
+              '<span>' + f.label + '</span><span class="px-1.5 rounded-full text-[10px] ' + (on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500') + '">' + f.cnt + '</span></button>';
+          }).join('') +
+        '</div>' +
+        '<div class="space-y-2.5">' +
+          (shown.length === 0
+            ? '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">該当する未完了手順はありません</div>'
+            : shown.map(function (x) {
+                const sm = ST_MAP[x.st.status] || ST_MAP.self;
+                const over = isOverdue(x.st.dueDate, false);
+                return '<div class="bg-white rounded-2xl border border-slate-200 border-l-4 ' + sm.border + ' p-3.5 shadow-xs space-y-2">' +
+                  '<div class="flex items-center justify-between gap-2">' +
+                    '<div class="flex items-center gap-2 min-w-0">' +
+                      '<button type="button" data-bdone="' + x.task.id + ':' + x.st.id + '" aria-label="完了" class="w-5 h-5 rounded-md border-2 border-slate-300 hover:border-navy shrink-0"></button>' +
+                      '<span class="px-2 py-0.5 rounded-full border text-[11px] font-bold shrink-0 ' + sm.badge + '">' + sm.label + '</span>' +
+                      '<span class="text-xs text-slate-500 truncate">' + esc(x.task.title || '無題のタスク') + '</span>' +
+                    '</div>' +
+                    '<button type="button" data-bjump="' + x.task.id + '" class="shrink-0 inline-flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy text-[11px] font-bold whitespace-nowrap"><span>シートへ</span>' + ic('right', 'w-3 h-3') + '</button>' +
+                  '</div>' +
+                  '<p class="text-sm sm:text-base font-bold text-slate-900 pl-7 leading-snug">' + esc(x.st.title || '（手順名未入力）') + '</p>' +
+                  '<div class="flex items-center gap-3 pl-7 text-xs tabular-nums">' +
+                    '<span class="text-slate-500">着手: ' + fmtMD(x.st.startDate) + '</span>' +
+                    '<span class="' + (over ? 'text-red-600 font-bold' : 'text-slate-500') + '">締切: ' + fmtMD(x.st.dueDate) + (over ? '（超過）' : '') + '</span>' +
+                  '</div>' +
+                '</div>';
+              }).join('')) +
+        '</div>';
 
-      sec.querySelectorAll('[data-ball-filter]').forEach(function (b) {
-        b.onclick = function () { state.ballFilter = b.dataset.ballFilter; renderBalls(); };
+      sec.querySelectorAll('[data-bf]').forEach(function (b) { b.onclick = function () { state.ballFilter = b.dataset.bf; renderBalls(); }; });
+      sec.querySelectorAll('[data-bjump]').forEach(function (b) {
+        b.onclick = function () { state.activeTaskId = b.dataset.bjump; state.activeTab = 'sheet'; save(true); render(); };
       });
-      sec.querySelectorAll('[data-jump-task]').forEach(function (b) {
-        b.onclick = function () { state.activeTaskId = b.dataset.jumpTask; state.activeTab = 'sheet'; save({ skipSync: true }); render(); };
-      });
-      sec.querySelectorAll('[data-ball-done]').forEach(function (b) {
+      sec.querySelectorAll('[data-bdone]').forEach(function (b) {
         b.onclick = function () {
-          const p = b.dataset.ballDone.split(':');
+          const p = b.dataset.bdone.split(':');
           const t = state.tasks.find(function (x) { return x.id === p[0]; });
           const st = t && t.subtasks.find(function (x) { return x.id === p[1]; });
           if (st) { st.completed = true; save(); render(); toast('手順を完了しました'); }
@@ -710,29 +880,38 @@
     };
 
     // ==========================================
-    // 4. 各種モーダル（鬼五則・新規シート・テンプレ・書き出し・データ管理/Googleドライブ）
+    // 4. モーダル群（鬼五則・新規・テンプレ・書き出し・設定/同期）
     // ==========================================
     const openRulesModal = function () {
-      const cards = RULES.map(function (r) {
-        return '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-xs">' +
-          '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-navy text-white text-xs font-bold whitespace-nowrap">' + r.badge + '</span>' +
-          '<h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">' + r.title + '</h3>' +
-          '<p class="text-xs sm:text-sm text-slate-600 leading-relaxed">' + r.desc + '</p>' +
-        '</div>';
-      }).join('');
-      showModal({
-        subtitle: 'TASK MANAGEMENT PRINCIPLES', title: 'タスク管理鬼五則',
-        body: '<div class="space-y-3">' + cards + '</div>',
-        footer: '<div class="flex justify-end"><button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold hover:bg-navy-light">閉じる</button></div>'
+      openModal({
+        sub: 'TASK MANAGEMENT PRINCIPLES', title: 'タスク管理鬼五則',
+        body: '<div class="space-y-3">' + RULES.map(function (r) {
+          return '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-xs">' +
+            '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-navy text-white text-xs font-bold whitespace-nowrap">' + r.badge + '</span>' +
+            '<h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">' + r.title + '</h3>' +
+            '<p class="text-xs sm:text-sm text-slate-600 leading-relaxed">' + r.desc + '</p>' +
+          '</div>';
+        }).join('') + '</div>',
+        footer: '<div class="flex justify-end"><button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold">閉じる</button></div>'
       });
     };
 
-    const createFromTemplate = function (tpl, startDate) {
-      const base = startDate || todayStr();
-      const newTask = {
-        id: uid(),
-        title: tpl.title || tpl.name,
-        startDate: base,
+    const bindDateLabelSync = function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.onclick = function () { try { if (el.showPicker) el.showPicker(); } catch (_) {} };
+      el.onchange = function () {
+        const sp = el.parentElement.querySelector('[data-date-text]');
+        const t = fmtFull(el.value);
+        sp.textContent = t || '未設定';
+        sp.className = 'text-sm sm:text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + (t ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium');
+      };
+    };
+
+    const createFromTemplate = function (tpl, baseDate) {
+      const base = baseDate || todayStr();
+      const t = {
+        id: uid(), title: tpl.title || tpl.name, startDate: base,
         dueDate: tpl.durationDays != null ? addDays(base, tpl.durationDays) : '',
         subtasks: (tpl.subtasks || []).map(function (s) {
           return {
@@ -743,78 +922,58 @@
           };
         })
       };
-      state.tasks.push(newTask);
-      state.activeTaskId = newTask.id;
-      state.activeTab = 'sheet';
-      save(); closeModal(); render();
-      toast('テンプレートからシートを作成しました');
+      state.tasks.push(t); state.activeTaskId = t.id; state.activeTab = 'sheet';
+      save(); closeModal(); render(); toast('テンプレートからシートを作成しました');
     };
 
     const openNewSheetModal = function () {
-      const tplOpts = state.templates.length === 0 ? '' :
+      const tplList = state.templates.length === 0 ? '' :
         '<div class="pt-3 border-t border-slate-200 space-y-2">' +
-          '<div class="text-xs font-bold text-slate-700">保存済みテンプレートから作成</div>' +
-          '<div class="space-y-1.5">' +
-            state.templates.map(function (tp) {
-              return '<button type="button" data-use-tpl="' + tp.id + '" class="w-full text-left p-3 rounded-xl bg-white border border-slate-200 hover:border-navy flex items-center justify-between gap-2">' +
-                '<div class="min-w-0"><div class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + esc(tp.name) + '</div>' +
-                '<div class="text-[11px] text-slate-500">' + tp.subtasks.length + '手順 / 期間目安 ' + (tp.durationDays != null ? tp.durationDays + '日' : '未設定') + '</div></div>' +
-                '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-navy text-xs font-bold shrink-0">適用</span>' +
-              '</button>';
-            }).join('') +
-          '</div></div>';
+          '<div class="text-xs font-bold text-slate-700">テンプレートから作成</div>' +
+          state.templates.map(function (tp) {
+            return '<button type="button" data-utpl="' + tp.id + '" class="w-full text-left p-3 rounded-xl bg-white border border-slate-200 hover:border-navy flex items-center justify-between gap-2">' +
+              '<div class="min-w-0"><div class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + esc(tp.name) + '</div>' +
+              '<div class="text-[11px] text-slate-500">' + tp.subtasks.length + '手順 / 期間目安 ' + (tp.durationDays != null ? tp.durationDays + '日' : '未設定') + '</div></div>' +
+              '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-navy text-xs font-bold shrink-0">適用</span>' +
+            '</button>';
+          }).join('') +
+        '</div>';
 
-      showModal({
-        subtitle: 'NEW SHEET', title: '新しい「紙1枚」シートを作成',
+      openModal({
+        sub: 'NEW SHEET', title: '新しい「紙1枚」シートを作成',
         body:
           '<div class="space-y-4">' +
             '<div class="space-y-1.5">' +
               '<label for="ns-title" class="block text-xs font-bold text-slate-700">タスク名（ステップ1）</label>' +
-              '<input id="ns-title" type="text" placeholder="例：〇〇社へ提案書を送付する" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
+              '<input id="ns-title" type="text" placeholder="例：〇〇社へ提案書を送付する" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-navy">' +
             '</div>' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
-              dateBox({ id: 'ns-start', label: '着手日', val: todayStr(), h: 'h-11' }) +
-              dateBox({ id: 'ns-due', label: '締切日', val: addDays(todayStr(), 5), h: 'h-11' }) +
-            '</div>' +
-            tplOpts +
+              dateBox({ id: 'ns-start', label: '着手日', val: todayStr() }) +
+              dateBox({ id: 'ns-due', label: '締切日', val: addDays(todayStr(), 5) }) +
+            '</div>' + tplList +
           '</div>',
         footer:
           '<div class="flex flex-col sm:flex-row justify-end gap-2">' +
-            '<button id="ns-create" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50">空のシートを作成</button>' +
-            '<button id="ns-ai" type="button" class="px-4 py-2.5 rounded-xl bg-navy text-white text-sm font-semibold hover:bg-navy-light inline-flex items-center justify-center gap-1.5">' + ic('spark', 'w-4 h-4') + '<span>AIで分解して作成</span></button>' +
+            '<button id="ns-go" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50">シートを作成</button>' +
+            '<button id="ns-ai" type="button" class="px-4 py-2.5 rounded-xl bg-navy text-white text-sm font-semibold hover:bg-navy-light inline-flex items-center justify-center gap-1.5">' + ic('spark') + '<span>AIで分解して作成</span></button>' +
           '</div>'
       });
 
-      ['ns-start', 'ns-due'].forEach(function (id) {
-        const el = document.getElementById(id);
-        el.onclick = function () { try { if (el.showPicker) el.showPicker(); } catch (_) {} };
-        el.onchange = function () {
-          const sp = el.parentElement.querySelector('[data-date-text]');
-          const t = fmtFull(el.value);
-          sp.textContent = t || '未設定';
-          sp.className = 'text-sm sm:text-base tabular-nums tracking-tight whitespace-nowrap pointer-events-none select-none ' + (t ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium');
-        };
-      });
-
-      const makeSheet = function (withAi) {
+      bindDateLabelSync('ns-start'); bindDateLabelSync('ns-due');
+      const go = function (withAi) {
         const title = document.getElementById('ns-title').value.trim();
         if (!title) { toast('タスク名を入力してください', 'error'); return; }
-        const t = {
-          id: uid(), title: title,
-          startDate: document.getElementById('ns-start').value,
-          dueDate: document.getElementById('ns-due').value,
-          subtasks: []
-        };
+        const t = { id: uid(), title: title, startDate: document.getElementById('ns-start').value, dueDate: document.getElementById('ns-due').value, subtasks: [] };
         state.tasks.push(t); state.activeTaskId = t.id; state.activeTab = 'sheet';
         save(); closeModal(); render();
         if (withAi) openAiModal('task', t.id, null, true);
         else toast('新しいシートを作成しました');
       };
-      document.getElementById('ns-create').onclick = function () { makeSheet(false); };
-      document.getElementById('ns-ai').onclick = function () { makeSheet(true); };
-      document.querySelectorAll('[data-use-tpl]').forEach(function (b) {
+      document.getElementById('ns-go').onclick = function () { go(false); };
+      document.getElementById('ns-ai').onclick = function () { go(true); };
+      document.querySelectorAll('[data-utpl]').forEach(function (b) {
         b.onclick = function () {
-          const tp = state.templates.find(function (x) { return x.id === b.dataset.useTpl; });
+          const tp = state.templates.find(function (x) { return x.id === b.dataset.utpl; });
           if (tp) createFromTemplate(tp, document.getElementById('ns-start').value);
         };
       });
@@ -822,35 +981,26 @@
 
     const openSaveTemplateModal = function (task) {
       const base = task.startDate || todayStr();
-      showModal({
-        subtitle: 'SAVE TEMPLATE', title: 'テンプレートとして保存',
+      openModal({
+        sub: 'SAVE TEMPLATE', title: 'テンプレートとして保存',
         body:
           '<div class="space-y-3">' +
-            '<p class="text-xs text-slate-600 leading-relaxed">親タスクの着手日（' + (fmtFull(base) || '本日') + '）を基準に、各手順の相対日数オフセットを自動計算して保存します。</p>' +
-            '<div class="space-y-1.5">' +
-              '<label for="tpl-name" class="block text-xs font-bold text-slate-700">テンプレート名</label>' +
-              '<input id="tpl-name" type="text" value="' + esc(task.title || '無題のテンプレート') + '" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
-            '</div>' +
+            '<p class="text-xs text-slate-600 leading-relaxed">親タスク着手日（' + (fmtFull(base) || '本日') + '）を基準に、各手順の相対日数オフセットを自動計算して保存します。</p>' +
+            '<input id="tpl-name" type="text" value="' + esc(task.title || '無題のテンプレート') + '" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-navy">' +
           '</div>',
         footer:
           '<div class="flex justify-end gap-2">' +
-            '<button type="button" data-close-modal class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">キャンセル</button>' +
-            '<button id="tpl-save-go" type="button" class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold hover:bg-navy-light">保存する</button>' +
+            '<button type="button" data-close-modal class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600">キャンセル</button>' +
+            '<button id="tpl-save" type="button" class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold">保存する</button>' +
           '</div>'
       });
-      document.getElementById('tpl-save-go').onclick = function () {
+      document.getElementById('tpl-save').onclick = function () {
         const name = document.getElementById('tpl-name').value.trim();
         if (!name) { toast('テンプレート名を入力してください', 'error'); return; }
         state.templates.push({
-          id: uid(), name: name, title: task.title,
-          durationDays: diffDays(base, task.dueDate),
-          savedAt: new Date().toISOString(),
+          id: uid(), name: name, title: task.title, durationDays: diffDays(base, task.dueDate),
           subtasks: task.subtasks.map(function (s) {
-            return {
-              title: s.title, status: s.status,
-              startOffset: diffDays(base, s.startDate),
-              dueOffset: diffDays(base, s.dueDate)
-            };
+            return { title: s.title, status: s.status, startOffset: diffDays(base, s.startDate), dueOffset: diffDays(base, s.dueDate) };
           })
         });
         save(); closeModal(); toast('テンプレートを保存しました');
@@ -858,90 +1008,72 @@
     };
 
     const openTemplatesModal = function () {
-      const listHtml = state.templates.length === 0
-        ? '<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">保存済みのテンプレートはまだありません。シートの「テンプレ保存」から登録できます。</div>'
-        : state.templates.map(function (tp) {
-            return '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">' +
-              '<div class="flex items-start justify-between gap-2">' +
-                '<div class="min-w-0">' +
-                  '<h3 class="text-sm font-bold text-slate-900">' + esc(tp.name) + '</h3>' +
-                  '<p class="text-[11px] text-slate-500">' + tp.subtasks.length + '手順 / 期間目安 ' + (tp.durationDays != null ? tp.durationDays + '日' : '未設定') + '</p>' +
-                '</div>' +
-                '<button type="button" data-del-tpl="' + tp.id + '" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash', 'w-4 h-4') + '</button>' +
-              '</div>' +
-              '<button type="button" data-apply-tpl="' + tp.id + '" class="w-full py-2 rounded-lg bg-navy text-white text-xs font-bold hover:bg-navy-light">このテンプレートでシート作成</button>' +
-            '</div>';
-          }).join('');
-
-      showModal({
-        subtitle: 'TEMPLATES', title: '保存済みテンプレート',
+      openModal({
+        sub: 'TEMPLATES', title: '保存済みテンプレート',
         body:
           '<div class="space-y-3">' +
-            dateBox({ id: 'tpl-base-date', label: '新規作成時の基準着手日', val: todayStr(), h: 'h-10' }) +
-            '<div class="space-y-2.5">' + listHtml + '</div>' +
+            dateBox({ id: 'tpl-base', label: '展開時の基準着手日', val: todayStr() }) +
+            (state.templates.length === 0
+              ? '<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-500">保存済みのテンプレートはまだありません。シートの「テンプレ保存」から登録できます。</div>'
+              : '<div class="space-y-2.5">' + state.templates.map(function (tp) {
+                  return '<div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">' +
+                    '<div class="flex items-start justify-between gap-2">' +
+                      '<div class="min-w-0"><h3 class="text-sm font-bold text-slate-900">' + esc(tp.name) + '</h3>' +
+                      '<p class="text-[11px] text-slate-500">' + tp.subtasks.length + '手順 / 期間目安 ' + (tp.durationDays != null ? tp.durationDays + '日' : '未設定') + '</p></div>' +
+                      '<button type="button" data-dtpl="' + tp.id + '" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50">' + ic('trash') + '</button>' +
+                    '</div>' +
+                    '<button type="button" data-atpl="' + tp.id + '" class="w-full py-2 rounded-lg bg-navy text-white text-xs font-bold hover:bg-navy-light">このテンプレートでシート作成</button>' +
+                  '</div>';
+                }).join('') + '</div>') +
           '</div>',
         footer: '<div class="flex justify-end"><button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold">閉じる</button></div>'
       });
-
-      const bd = document.getElementById('tpl-base-date');
-      bd.onclick = function () { try { if (bd.showPicker) bd.showPicker(); } catch (_) {} };
-      bd.onchange = function () {
-        const sp = bd.parentElement.querySelector('[data-date-text]');
-        sp.textContent = fmtFull(bd.value) || '未設定';
-      };
-      document.querySelectorAll('[data-apply-tpl]').forEach(function (b) {
+      bindDateLabelSync('tpl-base');
+      document.querySelectorAll('[data-atpl]').forEach(function (b) {
         b.onclick = function () {
-          const tp = state.templates.find(function (x) { return x.id === b.dataset.applyTpl; });
-          if (tp) createFromTemplate(tp, bd.value);
+          const tp = state.templates.find(function (x) { return x.id === b.dataset.atpl; });
+          if (tp) createFromTemplate(tp, document.getElementById('tpl-base').value);
         };
       });
-      document.querySelectorAll('[data-del-tpl]').forEach(function (b) {
+      document.querySelectorAll('[data-dtpl]').forEach(function (b) {
         b.onclick = async function () {
           if (await confirmBox('テンプレート削除', 'このテンプレートを削除しますか？', '削除する')) {
-            state.templates = state.templates.filter(function (x) { return x.id !== b.dataset.delTpl; });
-            save(); openTemplatesModal(); toast('テンプレートを削除しました');
+            state.templates = state.templates.filter(function (x) { return x.id !== b.dataset.dtpl; });
+            save(); openTemplatesModal(); toast('削除しました');
           }
         };
       });
     };
 
-    // PDF・Excel書き出し
+    // PDF / Excel 書き出し
     const buildPaperHtml = function (task) {
       const idx = state.tasks.findIndex(function (t) { return t.id === task.id; }) + 1;
       const done = task.subtasks.filter(function (s) { return s.completed; }).length;
       const pct = task.subtasks.length ? Math.round((done / task.subtasks.length) * 100) : 0;
       const rows = task.subtasks.map(function (st, i) {
-        const cell = function (id, lbl) {
-          return '<td style="text-align:center;">' + (st.status === id ? '<span class="paper-circle">' + lbl + '</span>' : '<span style="color:#94A3B8;">' + lbl + '</span>') + '</td>';
+        const c = function (id, lbl) {
+          return '<td style="text-align:center;">' + (st.status === id ? '<span class="paper-circle">' + lbl + '</span>' : '<span style="color:#94a3b8;">' + lbl + '</span>') + '</td>';
         };
-        return '<tr>' +
-          '<td style="text-align:center;">' + (i + 1) + '</td>' +
-          '<td>' + (st.completed ? '<s>' + esc(st.title) + '</s>' : esc(st.title)) + '</td>' +
-          cell('self', '自分') + cell('other', '相手') + cell('planned', '予定') + cell('someday', 'いつか') +
-          '<td style="text-align:center;">' + fmtMD(st.startDate) + '</td>' +
-          '<td style="text-align:center;">' + fmtMD(st.dueDate) + '</td>' +
-        '</tr>';
+        return '<tr><td style="text-align:center;">' + (i + 1) + '</td><td>' + (st.completed ? '<s>' + esc(st.title) + '</s>' : esc(st.title)) + '</td>' +
+          c('self', '自分') + c('other', '相手') + c('planned', '予定') + c('someday', 'いつか') +
+          '<td style="text-align:center;">' + fmtMD(st.startDate) + '</td><td style="text-align:center;">' + fmtMD(st.dueDate) + '</td></tr>';
       }).join('');
-      return '<div style="background:#fff;padding:14px;color:#0F172A;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1E3A5F;padding-bottom:6px;margin-bottom:10px;">' +
-          '<div style="font-size:14px;font-weight:700;color:#1E3A5F;">紙1枚タスク管理シート</div>' +
+      return '<div style="background:#fff;padding:14px;color:#0f172a;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a5f;padding-bottom:6px;margin-bottom:10px;">' +
+          '<div style="font-size:14px;font-weight:700;color:#1e3a5f;">紙1枚タスク管理シート</div>' +
           '<div style="font-size:10px;color:#475569;">進捗: ' + done + '/' + task.subtasks.length + '（' + pct + '%） / 出力日: ' + fmtFull(todayStr()) + '</div>' +
         '</div>' +
-        '<table class="paper-table" style="margin-bottom:12px;">' +
-          '<thead><tr><th style="width:40px;">No.</th><th>タスク</th><th style="width:62px;">着手日</th><th style="width:62px;">締切日</th></tr></thead>' +
-          '<tbody><tr><td style="text-align:center;font-weight:700;">' + idx + '</td><td style="font-weight:700;font-size:12px;">' + esc(task.title) + '</td><td style="text-align:center;">' + fmtMD(task.startDate) + '</td><td style="text-align:center;">' + fmtMD(task.dueDate) + '</td></tr></tbody>' +
-        '</table>' +
-        '<table class="paper-table">' +
-          '<thead><tr><th style="width:36px;">No.</th><th>サブタスク</th><th colspan="4" style="width:140px;">ステータス</th><th style="width:56px;">着手日</th><th style="width:56px;">締切日</th></tr></thead>' +
-          '<tbody>' + (rows || '<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:16px;">サブタスクなし</td></tr>') + '</tbody>' +
-        '</table></div>';
+        '<table class="paper-table" style="margin-bottom:12px;"><thead><tr><th style="width:40px;">No.</th><th>タスク</th><th style="width:60px;">着手日</th><th style="width:60px;">締切日</th></tr></thead>' +
+        '<tbody><tr><td style="text-align:center;font-weight:700;">' + idx + '</td><td style="font-weight:700;font-size:12px;">' + esc(task.title) + '</td><td style="text-align:center;">' + fmtMD(task.startDate) + '</td><td style="text-align:center;">' + fmtMD(task.dueDate) + '</td></tr></tbody></table>' +
+        '<table class="paper-table"><thead><tr><th style="width:36px;">No.</th><th>サブタスク</th><th colspan="4" style="width:136px;">ステータス</th><th style="width:54px;">着手日</th><th style="width:54px;">締切日</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:14px;">サブタスクなし</td></tr>') + '</tbody></table></div>';
     };
 
-    const exportExcel = function (tasksList, filename) {
+    const exportExcel = function (list, filename) {
       if (typeof XLSX === 'undefined') { toast('Excel出力ライブラリが読み込まれていません', 'error'); return; }
       const wb = XLSX.utils.book_new();
       const used = {};
-      tasksList.forEach(function (t, idx) {
+      list.forEach(function (t, idx) {
         const rows = [
           ['No.', 'タスク', '', '', '', '', '着手日', '締切日'],
           [idx + 1, t.title || '無題のタスク', '', '', '', '', fmtFull(t.startDate), fmtFull(t.dueDate)],
@@ -969,325 +1101,230 @@
 
     const openExportModal = function (task) {
       const paper = buildPaperHtml(task);
-      showModal({
-        subtitle: 'EXPORT PDF / EXCEL', title: 'シートの書き出し', maxW: 'max-w-2xl',
+      openModal({
+        sub: 'EXPORT PDF / EXCEL', title: 'シートの書き出し', maxW: 'max-w-2xl',
         body:
           '<div class="space-y-4">' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-              '<button id="ex-pdf-dl" type="button" class="py-2.5 px-3 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light inline-flex items-center justify-center gap-1.5">' + ic('pdf', 'w-4 h-4') + '<span>PDFをダウンロード</span></button>' +
-              '<button id="ex-pdf-pr" type="button" class="py-2.5 px-3 rounded-xl border border-navy/30 bg-white text-navy text-xs sm:text-sm font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-1.5">' + ic('print', 'w-4 h-4') + '<span>印刷 / PDF保存</span></button>' +
-              '<button id="ex-xl-one" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 inline-flex items-center justify-center gap-1.5">' + ic('download', 'w-4 h-4') + '<span>このシートをExcel出力 (.xlsx)</span></button>' +
-              '<button id="ex-xl-all" type="button" class="py-2.5 px-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold hover:bg-emerald-100 inline-flex items-center justify-center gap-1.5">' + ic('download', 'w-4 h-4') + '<span>全シートをExcel出力 (.xlsx)</span></button>' +
+              '<button id="ex-pdf" type="button" class="py-2.5 px-3 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light inline-flex items-center justify-center gap-1.5">' + ic('doc') + '<span>PDFをダウンロード</span></button>' +
+              '<button id="ex-pr" type="button" class="py-2.5 px-3 rounded-xl border border-navy/30 bg-white text-navy text-xs sm:text-sm font-semibold hover:bg-slate-50 inline-flex items-center justify-center gap-1.5">' + ic('print') + '<span>印刷 / PDF保存</span></button>' +
+              '<button id="ex-xl1" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 inline-flex items-center justify-center gap-1.5">' + ic('download') + '<span>このシートをExcel出力 (.xlsx)</span></button>' +
+              '<button id="ex-xla" type="button" class="py-2.5 px-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold hover:bg-emerald-100 inline-flex items-center justify-center gap-1.5">' + ic('download') + '<span>全シートをExcel出力 (.xlsx)</span></button>' +
             '</div>' +
-            '<div class="space-y-1.5">' +
-              '<div class="text-xs font-bold text-slate-600">紙1枚プレビュー（A4縦）</div>' +
-              '<div id="pdf-preview-box" class="rounded-xl border border-slate-300 bg-white overflow-x-auto shadow-xs">' + paper + '</div>' +
-            '</div>' +
+            '<div class="space-y-1.5"><div class="text-xs font-bold text-slate-600">紙1枚プレビュー（A4縦）</div>' +
+            '<div id="pdf-box" class="rounded-xl border border-slate-300 bg-white overflow-x-auto">' + paper + '</div></div>' +
           '</div>',
         footer: '<div class="flex justify-end"><button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold">閉じる</button></div>'
       });
-
-      const safeName = (task.title || 'kami1mai').replace(/[\\/?*[\]:\s]+/g, '_').slice(0, 30);
-      document.getElementById('ex-pdf-dl').onclick = function () {
-        if (typeof html2pdf === 'undefined') { toast('PDF生成ライブラリが読み込まれていません。印刷からPDF保存をご利用ください', 'error'); return; }
-        const el = document.getElementById('pdf-preview-box');
-        html2pdf().set({ margin: 10, filename: safeName + '.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(el).save();
-        toast('PDFの生成を開始しました');
+      const safe = (task.title || 'kami1mai').replace(/[\\/?*[\]:\s]+/g, '_').slice(0, 30);
+      document.getElementById('ex-pdf').onclick = function () {
+        if (typeof html2pdf === 'undefined') { toast('PDFライブラリ未読込のため印刷から保存してください', 'error'); return; }
+        html2pdf().set({ margin: 10, filename: safe + '.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(document.getElementById('pdf-box')).save();
+        toast('PDFをダウンロードします');
       };
-      document.getElementById('ex-pdf-pr').onclick = function () {
-        document.getElementById('print-sheet-area').innerHTML = paper;
-        window.print();
-      };
-      document.getElementById('ex-xl-one').onclick = function () { exportExcel([task], safeName + '.xlsx'); };
-      document.getElementById('ex-xl-all').onclick = function () { exportExcel(state.tasks, 'kami1mai_all_' + todayStr() + '.xlsx'); };
+      document.getElementById('ex-pr').onclick = function () { document.getElementById('print-sheet-area').innerHTML = paper; window.print(); };
+      document.getElementById('ex-xl1').onclick = function () { exportExcel([task], safe + '.xlsx'); };
+      document.getElementById('ex-xla').onclick = function () { exportExcel(state.tasks, 'kami1mai_all_' + todayStr() + '.xlsx'); };
     };
 
-    // データ管理・Googleドライブ連携モーダル
-    const openBackupModal = function () {
-      const m = driveStatusMeta();
-      const destText = (state.drive.lastSync ? ('最終同期: ' + state.drive.lastSync + ' / ') : '') + '保存先: ' + (state.drive.savedTarget || driveTargetLabel());
-      showModal({
-        subtitle: 'DATA & GOOGLE DRIVE', title: 'データ管理・Googleドライブ連携', maxW: 'max-w-lg',
+    // 設定・Googleドライブ連携モーダル
+    const openSettingsModal = function () {
+      const m = driveMeta();
+      openModal({
+        sub: 'SETTINGS & SYNC', title: '設定・Googleドライブ連携', maxW: 'max-w-lg',
         body:
           '<div class="space-y-4">' +
-            '<div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-navy p-4 space-y-3.5">' +
+            '<div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">' +
+              '<h3 class="text-xs font-bold text-slate-800">AI自動分解（Gemini APIキー）</h3>' +
+              '<p class="text-[11px] text-slate-500 leading-relaxed">AI自動分解に使用するGemini APIキーをブラウザ内に保存します。</p>' +
+              '<div class="flex gap-1.5">' +
+                '<div class="relative flex-1 min-w-0">' +
+                  '<input id="st-gkey" type="password" value="' + esc(getGeminiKey()) + '" placeholder="AIza..." class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy">' +
+                  '<button id="st-gtog" type="button" title="表示切替" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">' + ic('eye', 'w-4 h-4') + '</button>' +
+                '</div>' +
+                '<button id="st-gsave" type="button" class="px-3.5 py-2 rounded-lg bg-navy text-white text-xs font-semibold shrink-0">保存</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-navy p-4 space-y-3">' +
               '<div class="flex items-center justify-between gap-2">' +
                 '<div class="flex items-center gap-1.5 min-w-0">' + ic('cloud', 'w-4 h-4 text-navy') + '<h3 class="text-sm font-bold text-slate-900 truncate">Googleドライブ連携（GAS）</h3></div>' +
-                '<span id="dr-status-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ' + m.badge + '">' + m.label + '</span>' +
+                '<span id="dr-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ' + m.cls + '">' + m.label + '</span>' +
               '</div>' +
-              '<p id="dr-sync-info" class="text-[11px] text-slate-500 leading-relaxed break-all">' + esc(destText) + '</p>' +
-              '<p id="dr-error-msg" class="' + (state.drive.status === 'error' && state.drive.error ? '' : 'hidden') + ' text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">' + esc(state.drive.error) + '</p>' +
-
+              '<p id="dr-err" class="' + (state.drive.status === 'error' && state.drive.error ? '' : 'hidden') + ' text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">' + esc(state.drive.error) + '</p>' +
               '<div class="space-y-2.5">' +
-                '<div class="space-y-1">' +
-                  '<label for="dr-url" class="block text-xs font-semibold text-slate-700">GASウェブアプリURL</label>' +
-                  '<input id="dr-url" type="url" value="' + esc(state.drive.url) + '" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
-                '</div>' +
-                '<div class="space-y-1">' +
-                  '<label for="dr-folder-id" class="block text-xs font-semibold text-slate-700">保存先フォルダ（URLまたはフォルダID）</label>' +
-                  '<input id="dr-folder-id" type="text" value="' + esc(state.drive.folderId) + '" placeholder="フォルダURLを貼り付けるとIDを自動抽出（空欄なら下のフォルダ名）" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
-                '</div>' +
+                '<div class="space-y-1"><label for="dr-url" class="block text-xs font-semibold text-slate-700">GASウェブアプリURL</label><input id="dr-url" type="url" value="' + esc(state.drive.url) + '" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy"></div>' +
+                '<div class="space-y-1"><label for="dr-fid" class="block text-xs font-semibold text-slate-700">保存先フォルダ（URLまたはフォルダID）</label><input id="dr-fid" type="text" value="' + esc(state.drive.folderId) + '" placeholder="フォルダURL貼り付けで自動ID抽出（空欄時は下のフォルダ名）" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy"></div>' +
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
-                  '<div class="space-y-1">' +
-                    '<label for="dr-folder-name" class="block text-xs font-semibold text-slate-700">フォルダ名（ID未指定時）</label>' +
-                    '<input id="dr-folder-name" type="text" value="' + esc(state.drive.folderName) + '" placeholder="Kami1Mai_Backup" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
-                  '</div>' +
-                  '<div class="space-y-1">' +
-                    '<label for="dr-file-name" class="block text-xs font-semibold text-slate-700">ファイル名</label>' +
-                    '<input id="dr-file-name" type="text" value="' + esc(state.drive.fileName) + '" placeholder="kami1mai_backup.json" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
-                  '</div>' +
+                  '<div class="space-y-1"><label for="dr-fname" class="block text-xs font-semibold text-slate-700">フォルダ名（ID空欄時）</label><input id="dr-fname" type="text" value="' + esc(state.drive.folderName) + '" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy"></div>' +
+                  '<div class="space-y-1"><label for="dr-file" class="block text-xs font-semibold text-slate-700">ファイル名</label><input id="dr-file" type="text" value="' + esc(state.drive.fileName) + '" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy"></div>' +
                 '</div>' +
               '</div>' +
-
               '<div class="flex items-center justify-between gap-3 py-2 px-3 rounded-lg bg-slate-50 border border-slate-200">' +
-                '<div class="min-w-0">' +
-                  '<p class="text-xs font-semibold text-slate-800">自動同期（変更から約2秒後）</p>' +
-                  '<p class="text-[11px] text-slate-500">シート・タスク・テンプレ更新時に自動送信</p>' +
-                '</div>' +
-                '<button id="dr-auto-toggle" type="button" role="switch" aria-checked="' + state.drive.autoSync + '" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ' + (state.drive.autoSync ? 'bg-navy' : 'bg-slate-300') + '">' +
-                  '<span class="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform ' + (state.drive.autoSync ? 'translate-x-5' : 'translate-x-0') + '"></span>' +
+                '<div><p class="text-xs font-semibold text-slate-800">自動同期（変更2秒後にPOST）</p><p class="text-[11px] text-slate-500">編集時に自動でドライブへ保存します</p></div>' +
+                '<button id="dr-auto" type="button" role="switch" aria-checked="' + state.drive.autoSync + '" class="relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition ' + (state.drive.autoSync ? 'bg-navy' : 'bg-slate-300') + '">' +
+                  '<span class="inline-block h-5 w-5 rounded-full bg-white shadow-xs transform transition ' + (state.drive.autoSync ? 'translate-x-5' : 'translate-x-0') + '"></span>' +
                 '</button>' +
               '</div>' +
-
-              '<div class="space-y-2">' +
-                '<button id="dr-save-cfg" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-semibold hover:bg-slate-700">設定を保存</button>' +
-                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-                  '<button id="dr-push" type="button" class="w-full py-2.5 px-3 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold hover:bg-navy-light flex items-center justify-center gap-1.5 whitespace-nowrap">' + ic('upload', 'w-4 h-4') + '<span>今すぐドライブに保存</span></button>' +
-                  '<button id="dr-pull" type="button" class="w-full py-2.5 px-3 rounded-xl border border-navy/30 bg-white text-navy text-xs sm:text-sm font-semibold hover:bg-slate-50 flex items-center justify-center gap-1.5 whitespace-nowrap">' + ic('download', 'w-4 h-4') + '<span>ドライブから復元</span></button>' +
-                '</div>' +
+              '<button id="dr-save" type="button" class="w-full py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-semibold hover:bg-slate-700">ドライブ設定を保存</button>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                '<button id="dr-push" type="button" class="py-2.5 px-3 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5">' + ic('upload') + '<span>今すぐ保存</span></button>' +
+                '<button id="dr-pull" type="button" class="py-2.5 px-3 rounded-xl border border-navy/30 bg-white text-navy text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5">' + ic('download') + '<span>ドライブから復元</span></button>' +
               '</div>' +
-
-              '<details class="rounded-xl border border-slate-200 bg-slate-50/80 overflow-hidden">' +
-                '<summary class="px-3.5 py-2.5 text-xs font-bold text-navy cursor-pointer select-none flex items-center justify-between gap-2">' +
-                  '<span>GAS初期設定ガイド（フォルダ指定対応コード付き）</span>' + ic('down', 'w-4 h-4 text-slate-400') +
-                '</summary>' +
-                '<div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200 space-y-3 text-xs text-slate-600">' +
-                  '<ol class="list-decimal pl-4 space-y-1.5 leading-relaxed">' +
-                    '<li>Googleドライブまたは <span class="font-semibold text-slate-800">script.google.com</span> で「新しいプロジェクト」を作成します。</li>' +
-                    '<li>既存コードをすべて消し、下のGASコードをコピーして貼り付け保存します。</li>' +
-                    '<li>右上の「デプロイ」→「新しいデプロイ」→「ウェブアプリ」を選択します。</li>' +
-                    '<li>実行ユーザー「自分」、アクセスできるユーザー「全員」でデプロイし、権限を承認して発行されたURLを上の欄へ貼り付けます。</li>' +
-                    '<li>特定のフォルダに保存したい場合は、Googleドライブでそのフォルダを開き、共有メニューの「リンクをコピー」で取得したURLを「保存先フォルダ」欄へそのまま貼り付けてください（自動でフォルダIDのみ抽出されます）。</li>' +
+              '<details class="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">' +
+                '<summary class="px-3.5 py-2.5 text-xs font-bold text-navy cursor-pointer flex items-center justify-between"><span>GAS初期設定ガイド（コード付き）</span>' + ic('down', 'w-4 h-4 text-slate-400') + '</summary>' +
+                '<div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200 space-y-2.5 text-xs text-slate-600">' +
+                  '<ol class="list-decimal pl-4 space-y-1 leading-relaxed">' +
+                    '<li>script.google.com で新規プロジェクトを作成し、下のコードを貼り付けて保存。</li>' +
+                    '<li>「デプロイ」→「新しいデプロイ」→「ウェブアプリ」（実行：自分／アクセス：全員）で発行されたURLを上に貼付。</li>' +
+                    '<li>特定フォルダへ保存する場合はGoogleドライブのフォルダURLを「保存先フォルダ」へ貼付（ID自動抽出）。</li>' +
                   '</ol>' +
-                  '<div class="space-y-1.5">' +
-                    '<div class="flex items-center justify-between gap-2">' +
-                      '<span class="text-[11px] font-bold text-slate-700">GASコード（doPost / doGet）</span>' +
-                      '<button id="dr-copy-gas" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-navy text-white text-[11px] font-semibold hover:bg-navy-light whitespace-nowrap">' + ic('copy', 'w-3.5 h-3.5') + '<span>コードをコピー</span></button>' +
-                    '</div>' +
-                    '<pre class="p-3 rounded-lg bg-slate-900 text-slate-100 text-[10px] leading-relaxed overflow-x-auto max-h-48"><code>' + esc(GAS_CODE) + '</code></pre>' +
-                  '</div>' +
+                  '<div class="flex items-center justify-between"><span class="text-[11px] font-bold text-slate-700">GASコード</span><button id="dr-copy" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-navy text-white text-[11px] font-semibold">' + ic('copy', 'w-3.5 h-3.5') + '<span>コピー</span></button></div>' +
+                  '<pre class="p-3 rounded-lg bg-slate-900 text-slate-100 text-[10px] leading-relaxed overflow-x-auto max-h-44"><code>' + esc(GAS_CODE) + '</code></pre>' +
                 '</div>' +
               '</details>' +
             '</div>' +
 
             '<div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">' +
-              '<h3 class="text-xs font-bold text-slate-700">AI自動分解（Gemini APIキー設定・任意）</h3>' +
-              '<p class="text-[11px] text-slate-500 leading-relaxed">GitHub Pages等で公開した環境からAI自動分解を使う場合のみ、ご自身のGemini APIキーを設定してください（ブラウザ内のみに保存されます）。</p>' +
-              '<div class="flex gap-2">' +
-                '<input id="gm-api-key" type="password" value="' + esc(getStoredGeminiKey()) + '" placeholder="AIza...（未設定時は組み込み設定を使用）" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">' +
-                '<button id="gm-save-key" type="button" class="px-3.5 py-2 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-navy-light whitespace-nowrap shrink-0">保存</button>' +
-              '</div>' +
-            '</div>' +
-
-            '<div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">' +
-              '<h3 class="text-xs font-bold text-slate-700">JSONファイルで手動バックアップ／復元</h3>' +
+              '<h3 class="text-xs font-bold text-slate-800">JSON手動バックアップ／復元</h3>' +
               '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-                '<button id="bk-exp" type="button" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-semibold hover:bg-slate-700 flex items-center justify-center gap-1.5 whitespace-nowrap">' + ic('download') + '<span>JSONファイルに書き出し</span></button>' +
-                '<label class="w-full py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">' + ic('upload') + '<span>JSONファイルから復元</span><input id="bk-imp" type="file" accept="application/json,.json" class="hidden"></label>' +
+                '<button id="bk-exp" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5">' + ic('download') + '<span>JSONダウンロード</span></button>' +
+                '<label class="py-2.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">' + ic('upload') + '<span>JSONから復元</span><input id="bk-imp" type="file" accept="application/json,.json" class="hidden"></label>' +
               '</div>' +
-              '<div class="pt-2 border-t border-slate-100"><button id="bk-rst" type="button" class="w-full py-2 px-4 rounded-xl border border-red-200 bg-red-50/50 text-red-700 text-xs font-semibold hover:bg-red-50">サンプルデータで初期化</button></div>' +
             '</div>' +
           '</div>',
-        footer: '<div class="flex justify-end"><button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold hover:bg-navy-light">閉じる</button></div>'
+        footer: '<div class="flex justify-end"><button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-navy text-white text-sm font-semibold">閉じる</button></div>'
       });
 
-      const fidInput = document.getElementById('dr-folder-id');
-      fidInput.onchange = function () {
-        const extracted = extractFolderId(fidInput.value);
-        if (extracted !== fidInput.value.trim()) {
-          fidInput.value = extracted;
-          toast('フォルダURLからIDを自動抽出しました');
-        }
+      const gInp = document.getElementById('st-gkey');
+      document.getElementById('st-gtog').onclick = function () { gInp.type = gInp.type === 'password' ? 'text' : 'password'; };
+      document.getElementById('st-gsave').onclick = function () {
+        setGeminiKey(gInp.value);
+        toast(gInp.value.trim() ? 'Gemini APIキーを保存しました' : 'APIキーをクリアしました');
       };
 
-      const readDriveForm = function () {
-        const extracted = extractFolderId(document.getElementById('dr-folder-id').value);
-        document.getElementById('dr-folder-id').value = extracted;
+      const fid = document.getElementById('dr-fid');
+      fid.onchange = function () {
+        const ex = extractFolderId(fid.value);
+        if (ex !== fid.value.trim()) { fid.value = ex; toast('フォルダURLからIDを自動抽出しました'); }
+      };
+      const readDrive = function () {
+        fid.value = extractFolderId(fid.value);
         state.drive.url = document.getElementById('dr-url').value.trim();
-        state.drive.folderId = extracted;
-        state.drive.folderName = document.getElementById('dr-folder-name').value.trim() || 'Kami1Mai_Backup';
-        state.drive.fileName = document.getElementById('dr-file-name').value.trim() || 'kami1mai_backup.json';
+        state.drive.folderId = fid.value;
+        state.drive.folderName = document.getElementById('dr-fname').value.trim() || 'Kami1Mai_Backup';
+        state.drive.fileName = document.getElementById('dr-file').value.trim() || 'kami1mai_backup.json';
         state.drive.status = state.drive.url ? (state.drive.lastSync ? 'synced' : 'idle') : 'unset';
         state.drive.error = '';
-        saveDriveConfig();
-        updateDriveUI();
+        saveDriveConfig(); updateDriveUI();
       };
-
-      document.getElementById('dr-save-cfg').onclick = function () {
-        readDriveForm();
-        toast('Googleドライブ設定を保存しました');
-      };
-      document.getElementById('dr-auto-toggle').onclick = function () {
-        readDriveForm();
-        if (!state.drive.autoSync && !state.drive.url) {
-          toast('先にGASウェブアプリURLを入力してください', 'error');
-          return;
-        }
-        state.drive.autoSync = !state.drive.autoSync;
-        saveDriveConfig();
-        const btn = document.getElementById('dr-auto-toggle');
-        btn.setAttribute('aria-checked', String(state.drive.autoSync));
-        btn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ' + (state.drive.autoSync ? 'bg-navy' : 'bg-slate-300');
-        btn.firstElementChild.className = 'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform ' + (state.drive.autoSync ? 'translate-x-5' : 'translate-x-0');
+      document.getElementById('dr-save').onclick = function () { readDrive(); toast('ドライブ設定を保存しました'); };
+      document.getElementById('dr-auto').onclick = function () {
+        readDrive();
+        if (!state.drive.autoSync && !state.drive.url) { toast('先にGAS URLを入力してください', 'error'); return; }
+        state.drive.autoSync = !state.drive.autoSync; saveDriveConfig();
+        const b = document.getElementById('dr-auto');
+        b.className = 'relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition ' + (state.drive.autoSync ? 'bg-navy' : 'bg-slate-300');
+        b.firstElementChild.className = 'inline-block h-5 w-5 rounded-full bg-white shadow-xs transform transition ' + (state.drive.autoSync ? 'translate-x-5' : 'translate-x-0');
         toast(state.drive.autoSync ? '自動同期をONにしました' : '自動同期をOFFにしました');
       };
-      document.getElementById('dr-push').onclick = function () { readDriveForm(); saveToDrive(); };
-      document.getElementById('dr-pull').onclick = function () { readDriveForm(); loadFromDrive(); };
-      document.getElementById('dr-copy-gas').onclick = function () {
-        const ok = copyText(GAS_CODE);
-        toast(ok ? 'GASコードをコピーしました' : 'コピーに失敗しました', ok ? 'info' : 'error');
-      };
-      document.getElementById('gm-save-key').onclick = function () {
-        const v = document.getElementById('gm-api-key').value.trim();
-        saveStoredGeminiKey(v);
-        toast(v ? 'Gemini APIキーを保存しました' : 'Gemini APIキーをクリアしました');
-      };
-
+      document.getElementById('dr-push').onclick = function () { readDrive(); saveToDrive(false); };
+      document.getElementById('dr-pull').onclick = function () { readDrive(); loadFromDrive(); };
+      document.getElementById('dr-copy').onclick = function () { toast(copyText(GAS_CODE) ? 'GASコードをコピーしました' : 'コピー失敗'); };
       document.getElementById('bk-exp').onclick = function () {
-        const data = { exportedAt: new Date().toISOString(), sheets: state.tasks, activeSheetId: state.activeTaskId, tasks: state.tasks, templates: state.templates };
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = state.drive.fileName || ('one_sheet_tasks_' + todayStr() + '.json');
-        a.click();
-        URL.revokeObjectURL(a.href);
-        toast('JSONファイルを書き出しました');
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), sheets: state.tasks, activeSheetId: state.activeTaskId, templates: state.templates }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = state.drive.fileName || ('kami1mai_' + todayStr() + '.json'); a.click(); URL.revokeObjectURL(a.href);
+        toast('JSONをダウンロードしました');
       };
       document.getElementById('bk-imp').onchange = function (e) {
-        const f = e.target.files && e.target.files[0];
-        if (!f) return;
+        const f = e.target.files && e.target.files[0]; if (!f) return;
         const r = new FileReader();
         r.onload = function (ev) {
           try {
             const p = JSON.parse(ev.target.result);
             const list = Array.isArray(p) ? p : (Array.isArray(p.sheets) ? p.sheets : p.tasks);
             if (!Array.isArray(list)) throw new Error();
-            state.tasks = list;
-            if (Array.isArray(p.templates)) state.templates = p.templates;
-            state.activeTaskId = p.activeSheetId || p.activeTaskId || (state.tasks[0] ? state.tasks[0].id : null);
+            state.tasks = list; if (Array.isArray(p.templates)) state.templates = p.templates;
+            state.activeTaskId = p.activeSheetId || p.activeTaskId || (list[0] ? list[0].id : null);
             save(); closeModal(); render(); toast('JSONから復元しました');
           } catch (_) { toast('JSONの読み込みに失敗しました', 'error'); }
         };
         r.readAsText(f);
       };
-      document.getElementById('bk-rst').onclick = async function () {
-        if (await confirmBox('サンプルで初期化', '現在のシートをサンプル1件に初期化しますか？', '初期化する')) {
-          const s = sampleTask();
-          state.tasks = [s]; state.activeTaskId = s.id; state.activeTab = 'sheet';
-          save(); render(); toast('サンプルデータで初期化しました');
-        }
-      };
     };
 
     // ==========================================
-    // 5. AI自動タスク分解（Gemini API）
+    // 5. AI自動タスク分解（Gemini 2.5 Flash）
     // ==========================================
-    const fetchGemini = async function (payload) {
-      let lastErr = null;
-      for (let i = 0; i < 3; i++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(function () { ctrl.abort(); }, 25000);
-        try {
-          const res = await fetch(getGeminiUrl(), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          if (res.status === 429 || res.status >= 500) {
-            lastErr = new Error('HTTP ' + res.status);
-            await new Promise(function (r) { setTimeout(r, 1000 * Math.pow(2, i)); });
-            continue;
-          }
-          if (!res.ok) throw new Error('APIエラー (HTTP ' + res.status + ')');
-          return await res.json();
-        } catch (err) {
-          clearTimeout(timer);
-          lastErr = err.name === 'AbortError' ? new Error('タイムアウトしました（25秒）') : err;
-          if (i < 2) await new Promise(function (r) { setTimeout(r, 1000 * Math.pow(2, i)); });
-        }
-      }
-      throw lastErr || new Error('生成に失敗しました');
-    };
-
     const runAiDecompose = async function () {
+      const apiKey = getGeminiKey();
+      if (!apiKey) { state.ai.error = 'NO_KEY'; renderAiModal(); return; }
       const task = state.tasks.find(function (t) { return t.id === state.ai.taskId; });
       if (!task) return;
-      const targetSub = state.ai.mode === 'subtask' ? task.subtasks.find(function (s) { return s.id === state.ai.subtaskId; }) : null;
-      state.ai.loading = true; state.ai.error = null; state.ai.proposals = [];
-      renderAiModal();
+      const sub = state.ai.mode === 'subtask' ? task.subtasks.find(function (s) { return s.id === state.ai.subtaskId; }) : null;
+      state.ai.loading = true; state.ai.error = null; state.ai.proposals = []; renderAiModal();
 
-      const start = (targetSub && targetSub.startDate) || task.startDate || todayStr();
-      const due = (targetSub && targetSub.dueDate) || task.dueDate || addDays(start, 5);
-      const granText = state.ai.granularity === 'micro'
-        ? '超細分化モード：5〜15分で今すぐ着手できる最小単位の行動へ8〜12手順に分解する。'
-        : '標準モード：迷わず動ける具体的な行動へ5〜8手順に分解する。';
-
-      const sysPrompt = [
+      const start = (sub && sub.startDate) || task.startDate || todayStr();
+      const due = (sub && sub.dueDate) || task.dueDate || addDays(start, 5);
+      const sys = [
         'あなたは「紙1枚タスク管理」と「タスク管理鬼五則」の専門コーチです。',
-        '【鉄則】',
-        '1. 抽象表現を避け、今すぐ動ける具体的な動詞（〜を質問する、〜の下書きを作る等）で手順を書く。',
-        '2. 他者への依頼や質問がある場合は、必ず「依頼する（self）」と「相手から返答をもらう（other）」のペアにする。',
+        '1. 抽象表現を避け、今すぐ動ける具体的な動詞で手順を書く。',
+        '2. 他者への依頼や質問は必ず「依頼(self)」と「返答待ち(other)」のペアにする。',
         '3. statusは self / other / planned / someday のいずれか。',
-        '4. すべての手順に YYYY-MM-DD 形式で着手日(startDate)と締切日(dueDate)を対象期間（' + start + '〜' + due + '）内に割り当てる。',
-        granText
+        '4. 全手順に YYYY-MM-DD 形式で startDate と dueDate を ' + start + '〜' + due + ' の範囲内で割り当てる。',
+        state.ai.granularity === 'micro' ? '超細分化：5〜15分で動ける最小単位で8〜12手順。' : '標準：すぐ動ける具体的な5〜8手順。'
       ].join('\n');
+      const userText = sub
+        ? '親タスク「' + task.title + '」の手順「' + sub.title + '」をさらに細分化してください。補足：' + (state.ai.memo || 'なし')
+        : 'タスク「' + task.title + '」を完了に必要な手順へ分解してください。補足：' + (state.ai.memo || 'なし');
 
-      const userPrompt = state.ai.mode === 'subtask' && targetSub
-        ? '親タスク「' + task.title + '」の中の手順「' + targetSub.title + '」をさらに細かい行動へ分解してください。補足: ' + (state.ai.memo || 'なし')
-        : 'タスク「' + task.title + '」を完了に必要な手順へ分解してください。補足: ' + (state.ai.memo || 'なし');
-
-      const payload = {
-        systemInstruction: { parts: [{ text: sysPrompt }] },
-        contents: [{ parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                title: { type: 'STRING' },
-                status: { type: 'STRING', enum: ['self', 'other', 'planned', 'someday'] },
-                startDate: { type: 'STRING' },
-                dueDate: { type: 'STRING' }
-              },
-              required: ['title', 'status', 'startDate', 'dueDate']
-            }
-          }
-        }
-      };
-
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 25000);
       try {
-        const json = await fetchGemini(payload);
-        const text = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
-        const arr = JSON.parse(text || '[]');
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sys }] },
+            contents: [{ parts: [{ text: userText }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    title: { type: 'STRING' },
+                    status: { type: 'STRING', enum: ['self', 'other', 'planned', 'someday'] },
+                    startDate: { type: 'STRING' },
+                    dueDate: { type: 'STRING' }
+                  },
+                  required: ['title', 'status', 'startDate', 'dueDate']
+                }
+              }
+            }
+          })
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('APIエラー (HTTP ' + res.status + ')');
+        const json = await res.json();
+        const txt = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+        const arr = JSON.parse(txt || '[]');
         if (!Array.isArray(arr) || !arr.length) throw new Error('提案を取得できませんでした');
         state.ai.proposals = arr.map(function (p) {
           return {
-            selected: true,
-            title: String(p.title || '').trim(),
+            selected: true, title: String(p.title || '').trim(),
             status: ST_MAP[p.status] ? p.status : 'self',
             startDate: /^\d{4}-\d{2}-\d{2}$/.test(p.startDate) ? p.startDate : start,
             dueDate: /^\d{4}-\d{2}-\d{2}$/.test(p.dueDate) ? p.dueDate : due
           };
         });
-      } catch (err) {
-        state.ai.error = err && err.message ? err.message : 'AI分解に失敗しました';
+      } catch (e) {
+        clearTimeout(timer);
+        state.ai.error = e && e.name === 'AbortError' ? 'タイムアウトしました（25秒）' : (e && e.message ? e.message : 'AI分解に失敗しました');
       } finally {
-        state.ai.loading = false;
-        renderAiModal();
+        state.ai.loading = false; renderAiModal();
       }
     };
 
@@ -1300,105 +1337,93 @@
     const renderAiModal = function () {
       const task = state.tasks.find(function (t) { return t.id === state.ai.taskId; });
       if (!task) return;
-      const targetSub = state.ai.mode === 'subtask' ? task.subtasks.find(function (s) { return s.id === state.ai.subtaskId; }) : null;
-      const targetName = targetSub ? targetSub.title : task.title;
+      const sub = state.ai.mode === 'subtask' ? task.subtasks.find(function (s) { return s.id === state.ai.subtaskId; }) : null;
+      const noKey = !getGeminiKey() || state.ai.error === 'NO_KEY';
 
-      let resultHtml = '';
-      if (state.ai.loading) {
-        resultHtml = '<div class="py-10 text-center space-y-3"><div class="w-8 h-8 border-4 border-navy/20 border-t-navy rounded-full animate-spin mx-auto"></div><p class="text-sm font-semibold text-slate-700">鬼五則に沿って手順を分解しています...</p></div>';
+      let resHtml = '';
+      if (noKey) {
+        resHtml = '<div class="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">' +
+          '<p class="text-xs sm:text-sm font-semibold text-amber-900">AI自動分解を使うにはGemini APIキーの設定が必要です。</p>' +
+          '<button id="ai-open-set" type="button" class="px-3.5 py-2 rounded-lg bg-navy text-white text-xs font-bold">設定モーダルを開く</button>' +
+        '</div>';
+      } else if (state.ai.loading) {
+        resHtml = '<div class="py-8 text-center space-y-2.5"><div class="w-8 h-8 border-4 border-navy/20 border-t-navy rounded-full animate-spin mx-auto"></div><p class="text-xs sm:text-sm font-semibold text-slate-700">鬼五則に沿って分解しています...</p></div>';
       } else if (state.ai.error) {
-        resultHtml = '<div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2.5"><p class="text-xs sm:text-sm font-semibold text-red-700">' + esc(state.ai.error) + '</p><button id="ai-retry" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">再試行する</button></div>';
+        resHtml = '<div class="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2"><p class="text-xs sm:text-sm font-semibold text-red-700">' + esc(state.ai.error) + '</p><button id="ai-retry" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">再試行</button></div>';
       } else if (state.ai.proposals.length) {
-        resultHtml = '<div class="space-y-2">' + state.ai.proposals.map(function (p, i) {
+        resHtml = '<div class="space-y-2">' + state.ai.proposals.map(function (p, i) {
           const sm = ST_MAP[p.status] || ST_MAP.self;
           return '<div class="bg-white rounded-xl border border-slate-200 border-l-4 ' + sm.border + ' p-3 space-y-2">' +
             '<div class="flex items-start gap-2">' +
-              '<input type="checkbox" data-ai-chk="' + i + '" ' + (p.selected ? 'checked' : '') + ' class="mt-1 w-4 h-4 accent-navy shrink-0">' +
-              '<input type="text" data-ai-ttl="' + i + '" value="' + esc(p.title) + '" class="flex-1 min-w-0 text-sm font-semibold text-slate-900 bg-transparent border-b border-transparent focus:border-navy focus:outline-none">' +
+              '<input type="checkbox" data-achk="' + i + '" ' + (p.selected ? 'checked' : '') + ' class="mt-1 w-4 h-4 accent-navy shrink-0">' +
+              '<input type="text" data-attl="' + i + '" value="' + esc(p.title) + '" class="flex-1 min-w-0 text-sm font-semibold text-slate-900 bg-transparent border-b border-transparent focus:border-navy focus:outline-none">' +
             '</div>' +
             '<div class="flex items-center justify-between gap-2 pl-6 flex-wrap">' +
-              '<div class="flex items-center gap-1">' +
-                STATUSES.map(function (s) {
-                  return '<button type="button" data-ai-st="' + i + '" data-val="' + s.id + '" class="px-2 py-0.5 rounded-md border text-[11px] font-bold ' + (p.status === s.id ? s.active : 'border-slate-200 text-slate-400') + '">' + s.label + '</button>';
-                }).join('') +
-              '</div>' +
+              '<div class="flex items-center gap-1">' + STATUSES.map(function (s) {
+                return '<button type="button" data-ast="' + i + '" data-val="' + s.id + '" class="px-2 py-0.5 rounded-md border text-[11px] font-bold ' + (p.status === s.id ? s.active : 'border-slate-200 text-slate-400') + '">' + s.label + '</button>';
+              }).join('') + '</div>' +
               '<span class="text-[11px] text-slate-500 tabular-nums">' + fmtMD(p.startDate) + ' - ' + fmtMD(p.dueDate) + '</span>' +
             '</div>' +
           '</div>';
         }).join('') + '</div>';
       } else {
-        resultHtml = '<div class="bg-white rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs sm:text-sm text-slate-500">「AIで分解案を作成」を押すと、すぐに動けるサイズの手順を提案します。</div>';
+        resHtml = '<div class="bg-white rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs sm:text-sm text-slate-500">「分解案を作成」を押すと、すぐに動けるサイズの手順を提案します。</div>';
       }
 
-      const hasProps = state.ai.proposals.length > 0 && !state.ai.loading;
-      const footerHtml = hasProps
+      const has = state.ai.proposals.length > 0 && !state.ai.loading;
+      const foot = has
         ? (state.ai.mode === 'subtask'
-            ? '<div class="flex justify-end gap-2"><button id="ai-apply-ins" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold">後ろに挿入</button><button id="ai-apply-rep" type="button" class="px-4 py-2 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold">この手順を置換</button></div>'
-            : '<div class="flex justify-end gap-2"><button id="ai-apply-rep" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold">既存を置換</button><button id="ai-apply-add" type="button" class="px-4 py-2 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold">末尾に追加</button></div>')
-        : '<div class="flex justify-end"><button type="button" data-close-modal class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">閉じる</button></div>';
+            ? '<div class="flex justify-end gap-2"><button id="ai-ins" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold">後ろに挿入</button><button id="ai-rep" type="button" class="px-4 py-2 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold">この手順を置換</button></div>'
+            : '<div class="flex justify-end gap-2"><button id="ai-rep" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-semibold">既存を置換</button><button id="ai-add" type="button" class="px-4 py-2 rounded-xl bg-navy text-white text-xs sm:text-sm font-semibold">末尾に追加</button></div>')
+        : '<div class="flex justify-end"><button type="button" data-close-modal class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600">閉じる</button></div>';
 
-      showModal({
-        subtitle: 'AI TASK DECOMPOSITION', title: state.ai.mode === 'subtask' ? '手順をAIで再分解' : 'AI自動タスク分解',
+      openModal({
+        sub: 'AI TASK DECOMPOSITION', title: sub ? '手順をAIで再分解' : 'AI自動タスク分解',
         body:
-          '<div class="space-y-3.5">' +
+          '<div class="space-y-3">' +
             '<div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2.5">' +
-              '<div class="text-xs text-slate-500">対象：<span class="font-bold text-slate-900">' + esc(targetName || '無題') + '</span></div>' +
+              '<div class="text-xs text-slate-500">対象：<span class="font-bold text-slate-900">' + esc((sub ? sub.title : task.title) || '無題') + '</span></div>' +
               '<div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100">' +
-                '<button type="button" data-ai-gran="standard" class="py-1.5 rounded-lg text-xs font-bold ' + (state.ai.granularity === 'standard' ? 'bg-white text-navy shadow-xs' : 'text-slate-500') + '">標準（5〜8手順）</button>' +
-                '<button type="button" data-ai-gran="micro" class="py-1.5 rounded-lg text-xs font-bold ' + (state.ai.granularity === 'micro' ? 'bg-white text-navy shadow-xs' : 'text-slate-500') + '">超細分化（5分単位）</button>' +
+                '<button type="button" data-agran="standard" class="py-1.5 rounded-lg text-xs font-bold ' + (state.ai.granularity === 'standard' ? 'bg-white text-navy shadow-xs' : 'text-slate-500') + '">標準（5〜8手順）</button>' +
+                '<button type="button" data-agran="micro" class="py-1.5 rounded-lg text-xs font-bold ' + (state.ai.granularity === 'micro' ? 'bg-white text-navy shadow-xs' : 'text-slate-500') + '">超細分化（5分単位）</button>' +
               '</div>' +
               '<input id="ai-memo" type="text" value="' + esc(state.ai.memo) + '" placeholder="補足メモ（関係者・条件など、任意）" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-navy">' +
-              '<button id="ai-run" type="button" ' + (state.ai.loading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-navy text-white text-xs sm:text-sm font-bold hover:bg-navy-light disabled:opacity-50 inline-flex items-center justify-center gap-1.5">' + ic('spark', 'w-4 h-4') + '<span>' + (state.ai.proposals.length ? '分解案を再生成' : 'AIで分解案を作成') + '</span></button>' +
-            '</div>' + resultHtml +
+              '<button id="ai-run" type="button" ' + (state.ai.loading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-navy text-white text-xs sm:text-sm font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5">' + ic('spark') + '<span>' + (state.ai.proposals.length ? '分解案を再生成' : '分解案を作成') + '</span></button>' +
+            '</div>' + resHtml +
           '</div>',
-        footer: footerHtml
+        footer: foot
       });
 
       document.getElementById('ai-memo').oninput = function (e) { state.ai.memo = e.target.value; };
-      document.querySelectorAll('[data-ai-gran]').forEach(function (b) {
-        b.onclick = function () { state.ai.granularity = b.dataset.aiGran; renderAiModal(); };
-      });
+      document.querySelectorAll('[data-agran]').forEach(function (b) { b.onclick = function () { state.ai.granularity = b.dataset.agran; renderAiModal(); }; });
       document.getElementById('ai-run').onclick = runAiDecompose;
-      const retry = document.getElementById('ai-retry');
-      if (retry) retry.onclick = runAiDecompose;
+      const os = document.getElementById('ai-open-set'); if (os) os.onclick = openSettingsModal;
+      const rt = document.getElementById('ai-retry'); if (rt) rt.onclick = runAiDecompose;
+      document.querySelectorAll('[data-achk]').forEach(function (c) { c.onchange = function () { state.ai.proposals[Number(c.dataset.achk)].selected = c.checked; }; });
+      document.querySelectorAll('[data-attl]').forEach(function (i) { i.oninput = function () { state.ai.proposals[Number(i.dataset.attl)].title = i.value; }; });
+      document.querySelectorAll('[data-ast]').forEach(function (b) { b.onclick = function () { state.ai.proposals[Number(b.dataset.ast)].status = b.dataset.val; renderAiModal(); }; });
 
-      document.querySelectorAll('[data-ai-chk]').forEach(function (c) {
-        c.onchange = function () { state.ai.proposals[Number(c.dataset.aiChk)].selected = c.checked; };
-      });
-      document.querySelectorAll('[data-ai-ttl]').forEach(function (inp) {
-        inp.oninput = function () { state.ai.proposals[Number(inp.dataset.aiTtl)].title = inp.value; };
-      });
-      document.querySelectorAll('[data-ai-st]').forEach(function (b) {
-        b.onclick = function () { state.ai.proposals[Number(b.dataset.aiSt)].status = b.dataset.val; renderAiModal(); };
-      });
-
-      const applyProposals = function (how) {
+      const apply = function (how) {
         const picked = state.ai.proposals.filter(function (p) { return p.selected && p.title.trim(); }).map(function (p) {
           return { id: uid(), title: p.title.trim(), status: p.status, startDate: p.startDate, dueDate: p.dueDate, completed: false };
         });
-        if (!picked.length) { toast('適用する手順を1つ以上選択してください', 'error'); return; }
+        if (!picked.length) { toast('手順を1つ以上選択してください', 'error'); return; }
         if (state.ai.mode === 'subtask') {
-          const i = task.subtasks.findIndex(function (s) { return s.id === state.ai.subtaskId; });
-          if (i >= 0) {
-            if (how === 'replace') task.subtasks.splice.apply(task.subtasks, [i, 1].concat(picked));
-            else task.subtasks.splice.apply(task.subtasks, [i + 1, 0].concat(picked));
-          }
+          const idx = task.subtasks.findIndex(function (s) { return s.id === state.ai.subtaskId; });
+          if (idx >= 0) task.subtasks.splice.apply(task.subtasks, [how === 'replace' ? idx : idx + 1, how === 'replace' ? 1 : 0].concat(picked));
         } else {
-          if (how === 'replace') task.subtasks = picked;
-          else task.subtasks = task.subtasks.concat(picked);
+          task.subtasks = how === 'replace' ? picked : task.subtasks.concat(picked);
         }
         save(); closeModal(); render(); toast(picked.length + '件の手順を反映しました');
       };
-      const addBtn = document.getElementById('ai-apply-add');
-      const repBtn = document.getElementById('ai-apply-rep');
-      const insBtn = document.getElementById('ai-apply-ins');
-      if (addBtn) addBtn.onclick = function () { applyProposals('add'); };
-      if (repBtn) repBtn.onclick = function () { applyProposals('replace'); };
-      if (insBtn) insBtn.onclick = function () { applyProposals('insert'); };
+      const bAdd = document.getElementById('ai-add'), bRep = document.getElementById('ai-rep'), bIns = document.getElementById('ai-ins');
+      if (bAdd) bAdd.onclick = function () { apply('add'); };
+      if (bRep) bRep.onclick = function () { apply('replace'); };
+      if (bIns) bIns.onclick = function () { apply('insert'); };
     };
 
     // ==========================================
-    // 6. 全体レンダリング・初期化
+    // 6. 全体描画・初期化
     // ==========================================
     const renderNav = function () {
       const items = [
@@ -1408,7 +1433,7 @@
       ];
       document.getElementById('main-nav').innerHTML = items.map(function (it) {
         const on = state.activeTab === it.id;
-        return '<button type="button" data-tab="' + it.id + '" class="py-2.5 px-1 inline-flex items-center justify-center gap-1 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap ' +
+        return '<button type="button" data-tab="' + it.id + '" class="py-2.5 px-1 inline-flex items-center justify-center gap-1 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap ' +
           (on ? 'border-navy text-navy' : 'border-transparent text-slate-500 hover:text-slate-700') + '">' +
           ic(it.icon, 'w-3.5 h-3.5 sm:w-4 sm:h-4') + '<span>' + it.label + '</span></button>';
       }).join('');
@@ -1429,20 +1454,23 @@
 
     const init = function () {
       try {
-        const fb = document.getElementById('hdr-logo-fallback');
-        if (fb) fb.innerHTML = ic('doc', 'w-4 h-4');
+        document.getElementById('hdr-logo-fb').innerHTML = ic('doc');
         document.getElementById('btn-templates').innerHTML = ic('tpl', 'w-3.5 h-3.5 sm:w-4 sm:h-4') + '<span>テンプレ</span>';
         document.getElementById('btn-rules').innerHTML = ic('book', 'w-3.5 h-3.5 sm:w-4 sm:h-4') + '<span>鬼五則</span>';
-        document.getElementById('btn-backup').innerHTML = ic('cloud', 'w-4 h-4') + '<span class="hidden sm:inline">データ</span><span id="hdr-drive-dot" class="hidden"></span>';
+        document.getElementById('btn-settings').innerHTML = ic('cloud') + '<span class="hidden sm:inline">同期</span><span id="hdr-drive-dot" class="hidden"></span>';
         document.getElementById('btn-templates').onclick = openTemplatesModal;
         document.getElementById('btn-rules').onclick = openRulesModal;
-        document.getElementById('btn-backup').onclick = openBackupModal;
+        document.getElementById('btn-settings').onclick = openSettingsModal;
+
         loadDriveConfig();
         load();
         render();
         updateDriveUI();
         syncHeaderHeight();
         window.addEventListener('resize', syncHeaderHeight);
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(syncHeaderHeight).observe(document.getElementById('app-header'));
+        }
       } catch (err) {
         document.body.innerHTML = '<div style="padding:24px;font-family:sans-serif;"><h2>起動エラー</h2><p>' + esc(err && err.message) + '</p></div>';
       }
